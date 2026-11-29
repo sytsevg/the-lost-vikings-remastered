@@ -19,25 +19,10 @@
 #include "assets/hash.hpp"
 #include "assets/level.hpp"
 #include "assets/sprites.hpp"
+#include "assets/tests/game.hpp"
 
 using namespace lvr::assets;
-
-namespace {
-
-// The user's own game files in gamedata/original/, opened the way the game opens them. [real-data] tests skip when
-// the folder is missing.
-const lvr::assets::GameFiles& game_or_skip() {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
-    static const auto files = lvr::assets::GameFiles::open(LVR_ORIGINAL_DIR);
-    if (!files) {
-        FAIL(files.error());
-    }
-    return *files;
-}
-
-}  // namespace
+using lvr::test::game_or_skip;
 
 // --- Sprite catalogue ---
 

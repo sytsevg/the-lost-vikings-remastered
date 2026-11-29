@@ -11,9 +11,11 @@
 
 #include "assets/assets.hpp"
 #include "assets/objects.hpp"
+#include "assets/tests/game.hpp"
 #include "lvr/sprites.hpp"
 
 using namespace lvr;
+using lvr::test::needs_game_files;
 
 namespace {
 
@@ -437,9 +439,7 @@ TEST_CASE("pictures: a packed frame unpacked into its piece's buffer, in the pie
 }
 
 TEST_CASE("real data: the animation tables", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     const auto tables = load_animation_tables(files->exe(), files->release());

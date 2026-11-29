@@ -9,20 +9,14 @@
 #include <vector>
 
 #include "assets/sprites.hpp"
+#include "assets/tests/game.hpp"
 
 using namespace lvr::assets;
+using lvr::test::bytes;
 
 namespace {
 
 // A byte vector from integer literals: bytes({0x01, 0xff}).
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int v : values) {
-        out.push_back(static_cast<std::byte>(v));
-    }
-    return out;
-}
-
 }  // namespace
 
 namespace {

@@ -11,29 +11,13 @@
 
 #include "assets/assets.hpp"
 #include "assets/audio.hpp"
+#include "assets/tests/game.hpp"
 
 using namespace lvr::assets;
+using lvr::test::bytes;
+using lvr::test::game_or_skip;
 
 namespace {
-
-const lvr::assets::GameFiles& game_or_skip() {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
-    static const auto files = lvr::assets::GameFiles::open(LVR_ORIGINAL_DIR);
-    if (!files) {
-        FAIL(files.error());
-    }
-    return *files;
-}
-
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int v : values) {
-        out.push_back(static_cast<std::byte>(v));
-    }
-    return out;
-}
 
 void append(std::vector<std::byte>& out, const std::vector<std::byte>& more) {
     out.insert(out.end(), more.begin(), more.end());

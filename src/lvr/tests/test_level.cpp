@@ -14,23 +14,13 @@
 #include "assets/catalog.hpp"
 #include "assets/graphics.hpp"
 #include "assets/level.hpp"
+#include "assets/tests/game.hpp"
 #include "lvr/level.hpp"
 
 using namespace lvr;
+using lvr::test::game_or_skip;
 
 namespace {
-
-// The user's own game files in gamedata/original/. [real-data] tests skip when the folder is missing.
-const assets::GameFiles& game_or_skip() {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
-    static const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
-    if (!files) {
-        FAIL(files.error());
-    }
-    return *files;
-}
 
 // Three tables like VIKINGS.EXE's, with values that tell them apart.
 std::array<assets::VikingStartTable, 3> sample_starts() {

@@ -10,6 +10,7 @@
 #include <span>
 #include <vector>
 
+#include "assets/tests/game.hpp"
 #include "lvr/coop.hpp"
 #include "lvr/names.hpp"
 #include "lvr/session.hpp"
@@ -17,6 +18,7 @@
 #include "net/tests/table.hpp"
 
 using namespace lvr;
+using lvr::test::needs_game_files;
 
 namespace {
 
@@ -88,9 +90,7 @@ struct RealGame : Opened, CoopGame {
 
 TEST_CASE("real data: one who joins level 1 under way comes to the very game the host and the guest play",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     net::test::Table<RealGame> table{
         {.delay_ms = 20, .jitter_ms = 10, .loss_percent = 10, .late_ms = 100, .behind_ms = 0}};
     auto& host = table.host();
@@ -122,9 +122,7 @@ TEST_CASE("real data: one who joins level 1 under way comes to the very game the
 
 TEST_CASE("real data: a guest out of step in level 1 takes the host's state and plays on, the same game as his",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     net::test::Table<RealGame> table{
         {.delay_ms = 20, .jitter_ms = 10, .loss_percent = 10, .late_ms = 100, .behind_ms = 0}};
     auto& host = table.host();
@@ -177,9 +175,7 @@ TEST_CASE("coop: a player gone is so in the step's input") {
 
 TEST_CASE("real data: online, the intro is the first player's to play, as the recording has it; the others watch",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto alone = Session::open(LVR_ORIGINAL_DIR, scene::kIntro, {}, Rules::kRemaster);
     auto guest =
         Session::open(LVR_ORIGINAL_DIR, scene::kIntro, {}, Rules::kRemaster, draw, Online{.on = true, .players = 2}, 1);
@@ -205,9 +201,7 @@ TEST_CASE("real data: online, the intro is the first player's to play, as the re
 
 TEST_CASE("real data: the host's state of another level than the one loaded: that level loaded, the game his state",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto here = Session::open(LVR_ORIGINAL_DIR, 0, {}, Rules::kRemaster);
     auto there = Session::open(LVR_ORIGINAL_DIR, 1, {}, Rules::kRemaster);
     REQUIRE(here);

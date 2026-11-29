@@ -20,6 +20,7 @@
 
 #include "assets/assets.hpp"
 #include "assets/hash.hpp"
+#include "assets/tests/game.hpp"
 #include "lvr/archive.hpp"
 #include "lvr/entity.hpp"
 #include "lvr/kinds.hpp"
@@ -29,6 +30,7 @@
 #include "lvr/world.hpp"
 
 using namespace lvr;
+using lvr::test::needs_game_files;
 
 namespace {
 
@@ -604,9 +606,7 @@ std::optional<std::uint64_t> run_of(World world, int placement, const Situation&
 
 // Every kind the levels of one world place (its object database's).
 void check_pinned(int database) {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     const char* wanted = std::getenv("LVR_PINNED_TRACE");  // NOLINT(concurrency-mt-unsafe)

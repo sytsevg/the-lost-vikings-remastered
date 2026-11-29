@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/tests/game.hpp"
 #include "lvr/archive.hpp"
 #include "lvr/front.hpp"
 #include "lvr/gpu.hpp"
@@ -24,6 +25,7 @@
 #include "net/simulated.hpp"
 
 using namespace lvr;
+using lvr::test::needs_game_files;
 
 namespace {
 
@@ -228,9 +230,7 @@ void save_still(const Machine& machine, const std::vector<std::uint8_t>& over, c
 // Run by hand when the online parts' look changes (lvr_tests "[scratch]"): stills of the lobby's page, the names under
 // the Vikings' portraits, the box saying whom the game waits for, and the one under it for a game put right often.
 TEST_CASE("online stills: the lobby, the names under the portraits, the waiting box", "[.scratch]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     Room room;
     Machine& host = room.machine("host");
     Machine& guest = room.machine("guest");
@@ -265,9 +265,7 @@ TEST_CASE("online stills: the lobby, the names under the portraits, the waiting 
 // their round trips, and the game they start, as the GPU renderer shows the host's window, three times the original's
 // size, into gamedata/previews/readme/.
 TEST_CASE("readme stills: three players online", "[.readme]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = GpuRenderer::open_headless();
     REQUIRE(opened);
     GpuRenderer& gpu = **opened;
@@ -327,9 +325,7 @@ TEST_CASE(
     "real data: a game online rises from black as the original's level does, and goes dark to the lobby, the minimap "
     "with it",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     Room room;
     Machine& host = room.machine("host");
     Machine& guest = room.machine("guest");
@@ -398,9 +394,7 @@ TEST_CASE(
     "real data: the places, every move: host and join, a game, back to the lobby, leave and join again, "
     "another game joined under way, the host gone",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     Room room;
     Machine& host = room.machine("host");
     Machine& guest = room.machine("guest");
@@ -456,9 +450,7 @@ TEST_CASE(
     "real data: a join that fails: the mark turns two seconds, the menu taking no key meanwhile; then why beside JOIN, "
     "the page JOIN GAME's again at once",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     Room room;
     Machine& guest = room.machine("guest");  // (nobody hosts)
     guest.ask(Menu::Asked::kJoin);
@@ -506,9 +498,7 @@ TEST_CASE(
     "real data: online, a guest's machine stuck: the host's box counts his ten seconds down, then he is let go and the "
     "game goes on; back at his title saying so, he joins again; then the host's stuck: the guest goes, no answer",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     Room room;
     Machine& host = room.machine("host", draw_nothing);
     Machine& guest = room.machine("guest", draw_nothing);

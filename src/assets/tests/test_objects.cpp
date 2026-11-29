@@ -6,18 +6,12 @@
 #include <vector>
 
 #include "assets/objects.hpp"
+#include "assets/tests/game.hpp"
 
 using namespace lvr::assets;
+using lvr::test::bytes;
 
 namespace {
-
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int value : values) {
-        out.push_back(static_cast<std::byte>(value));
-    }
-    return out;
-}
 
 constexpr std::size_t kRecordsEnd = kObjectTypeCount * kObjectRecordSize;  // 0x1347
 

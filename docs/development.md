@@ -166,8 +166,10 @@ See [ADR-0010](decisions.md) for the full layout (shared `assets`, `audio`, `ima
 - **One file pair per domain**, e.g. `src/assets/data_dat.*` or `sprites.*`, not one per type. A new
   kind of data is a new section in an existing file.
 - All targets are defined in `src/CMakeLists.txt`.
-- `<dir>/tests/test_<name>.cpp` tests `<dir>/<name>.*` (e.g. `src/assets/tests/test_level.cpp`). Each test file
-  is self-contained. Tests needing your game files are tagged `[real-data]`.
+- `<dir>/tests/test_<name>.cpp` tests `<dir>/<name>.*` (e.g. `src/assets/tests/test_level.cpp`). A test file
+  has its own fixtures; what several files would otherwise each write out again is in a header beside them
+  (`src/assets/tests/game.hpp`: the game's files, or the test skips; bytes written as numbers. `src/net/tests/`:
+  the toy game and the table). Tests needing your game files are tagged `[real-data]`.
 - A test's `Session` makes no sound unless it asks (`SessionSound::made`), and one that doesn't look at the
   pictures passes `draw_nothing`: the sound and the pictures are most of a session's time.
 - All fuzz targets live in `src/assets/fuzz/fuzzers.cpp` (one `#if LVR_FUZZ_<TARGET>` block each, plus one

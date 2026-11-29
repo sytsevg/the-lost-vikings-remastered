@@ -15,8 +15,10 @@
 #include "assets/data_dat.hpp"
 #include "assets/hash.hpp"
 #include "assets/snes.hpp"
+#include "assets/tests/game.hpp"
 
 using namespace lvr::assets;
+using lvr::test::bytes;
 
 namespace {
 
@@ -26,14 +28,6 @@ void put_u16(std::vector<std::byte>& data, std::size_t offset, std::uint16_t val
     }
     data[offset] = static_cast<std::byte>(value & 0xffU);
     data[offset + 1] = static_cast<std::byte>(value >> 8U);
-}
-
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int v : values) {
-        out.push_back(static_cast<std::byte>(v));
-    }
-    return out;
 }
 
 // `data` as an LZSS chunk of literals only: the size, then a flag byte of ones before every eight bytes.

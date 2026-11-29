@@ -12,6 +12,7 @@
 
 #include "assets/assets.hpp"
 #include "assets/snes.hpp"
+#include "assets/tests/game.hpp"
 #include "lvr/kinds.hpp"
 #include "lvr/play.hpp"
 #include "lvr/render.hpp"
@@ -19,11 +20,10 @@
 #include "lvr/world.hpp"
 
 using namespace lvr;
+using lvr::test::needs_game_files;
 
 TEST_CASE("real data: level 1 loaded, its world at the start and what it shows", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     CHECK_FALSE(load_level(*files, 0));
@@ -100,9 +100,7 @@ TEST_CASE("real data: level 1 loaded, its world at the start and what it shows",
 // A report, not a check (run it by its tag: lvr_tests "[unwritten]"): the kinds each scene places whose behaviour
 // isn't written yet.
 TEST_CASE("real data: the kinds each scene places that aren't written yet", "[.][unwritten][real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     std::string report;
@@ -138,9 +136,7 @@ TEST_CASE("real data: the kinds each scene places that aren't written yet", "[.]
 
 TEST_CASE("real data: the pause menu: \"yes\" in the quit box ends the play; Enter gives up as fire does",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // (The rest of it, refresh by refresh, is pause-menu.replay's: Esc, the choice moved, "no" by fire, by Esc and
     // by the N key, Alt+X and "no", giving up into the game-over scene and the level again.)
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
@@ -179,9 +175,7 @@ TEST_CASE("real data: the pause menu: \"yes\" in the quit box ends the play; Ent
 
 TEST_CASE("real data: the game-over scene knows its slot, with the database of whichever level was lost",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     // It keeps the database of the level lost: each level's.
@@ -198,9 +192,7 @@ TEST_CASE("real data: the game-over scene knows its slot, with the database of w
 }
 
 TEST_CASE("real data: a scene that is one picture takes the camera's limits from its own header", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     // The title and the starfield have no map; their pictures are shown from where the camera starts.
@@ -250,9 +242,7 @@ TEST_CASE("the text layer of a scene that draws its text directly shows only wha
 // that the scene's animation places don't pair), a packed set the level doesn't load (the original then shows the
 // level's first set). A broken program fails the test; the sets are a report.
 TEST_CASE("real data: the spawn sweep: every placement of every scene created and run", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     constexpr int kTicks = 40;
@@ -300,9 +290,7 @@ TEST_CASE("real data: the spawn sweep: every placement of every scene created an
 
 TEST_CASE("real data: a world written out is this version of the state's size; under Remaster rules it reads back",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     const auto written = [](const World& world) {
@@ -343,9 +331,7 @@ TEST_CASE("real data: a world written out is this version of the state's size; u
 }
 
 TEST_CASE("real data: with the SNES image a scene that has a backdrop there is loaded with it", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     const auto snes = assets::SnesRom::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
@@ -377,9 +363,7 @@ TEST_CASE("real data: with the SNES image a scene that has a backdrop there is l
 
 TEST_CASE("real data: Remaster rules: a title's demo whose Vikings are all gone ends, back to the logos",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     auto title = load_slot(*files, scene::kTitle, 0);

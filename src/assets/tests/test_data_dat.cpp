@@ -10,36 +10,18 @@
 
 #include "assets/assets.hpp"
 #include "assets/data_dat.hpp"
+#include "assets/tests/game.hpp"
 
 using namespace lvr::assets;
+using lvr::test::bytes;
+using lvr::test::game_or_skip;
 
 namespace {
 
 // A byte vector from integer literals, bytes({0x01, 0xff}), or from the characters of a string.
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int v : values) {
-        out.push_back(static_cast<std::byte>(v));
-    }
-    return out;
-}
-
-std::vector<std::byte> bytes(std::string_view text) {
+std::vector<std::byte> text_bytes(std::string_view text) {
     const auto chars = std::as_bytes(std::span{text.data(), text.size()});
     return {chars.begin(), chars.end()};
-}
-
-// The user's own game files in gamedata/original/, opened the way the game opens them. [real-data] tests skip when
-// the folder is missing.
-const lvr::assets::GameFiles& game_or_skip() {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
-    static const auto files = lvr::assets::GameFiles::open(LVR_ORIGINAL_DIR);
-    if (!files) {
-        FAIL(files.error());
-    }
-    return *files;
 }
 
 }  // namespace
@@ -52,9 +34,9 @@ TEST_CASE("archive: entries run to the next offset, the last one to the end of t
     const auto archive = Archive::parse(file);
     REQUIRE(archive.has_value());
     REQUIRE(archive->entry_count() == 3);
-    CHECK(std::ranges::equal(*archive->raw_entry(0), bytes("AB")));
+    CHECK(std::ranges::equal(*archive->raw_entry(0), text_bytes("AB")));
     CHECK(archive->raw_entry(1)->empty());
-    CHECK(std::ranges::equal(*archive->raw_entry(2), bytes("CDE")));
+    CHECK(std::ranges::equal(*archive->raw_entry(2), text_bytes("CDE")));
     CHECK(archive->entry_range(2)->offset == 14);
     CHECK(archive->raw_entry(3).error() == Error::kIndexOutOfRange);
 }
@@ -75,7 +57,7 @@ TEST_CASE("lzss: literals only") {
     const auto input = bytes({0x02, 0x00, 0x07, 'a', 'b', 'c'});
     const auto out = lzss_decompress(input);
     REQUIRE(out.has_value());
-    CHECK(out->data == bytes("abc"));
+    CHECK(out->data == text_bytes("abc"));
     CHECK(out->consumed == input.size());
 }
 
@@ -84,7 +66,7 @@ TEST_CASE("lzss: a reference may overlap the bytes it is producing") {
     const auto input = bytes({0x07, 0x00, 0x03, 'a', 'b', 0x00, 0x30});
     const auto out = lzss_decompress(input);
     REQUIRE(out.has_value());
-    CHECK(out->data == bytes("abababab"));
+    CHECK(out->data == text_bytes("abababab"));
     CHECK(out->consumed == input.size());
 }
 
@@ -132,9 +114,9 @@ TEST_CASE("entries: stored ones come back as they are, the others are LZSS-decom
     CHECK(is_stored_entry(0));
     CHECK(is_stored_entry(1));
     CHECK_FALSE(is_stored_entry(2));
-    CHECK(*decode_entry(*archive, 0) == bytes("XY"));
-    CHECK(*decode_entry(*archive, 1) == bytes("PQ"));
-    CHECK(*decode_entry(*archive, 2) == bytes("abc"));
+    CHECK(*decode_entry(*archive, 0) == text_bytes("XY"));
+    CHECK(*decode_entry(*archive, 1) == text_bytes("PQ"));
+    CHECK(*decode_entry(*archive, 2) == text_bytes("abc"));
     CHECK(decode_entry(*archive, 3).error() == Error::kIndexOutOfRange);
 }
 
@@ -142,7 +124,7 @@ TEST_CASE("entries: kinds are the config entry, XMIDI by its IFF tags, or unknow
     const auto xmidi = bytes({'F', 'O', 'R', 'M', 0, 0, 0, 14, 'X', 'D', 'I', 'R'});
     CHECK(detect_kind(kConfigEntry, xmidi) == EntryKind::kConfig);
     CHECK(detect_kind(5, xmidi) == EntryKind::kXmidi);
-    CHECK(detect_kind(5, bytes("FORM")) == EntryKind::kUnknown);  // too short for the second tag
+    CHECK(detect_kind(5, text_bytes("FORM")) == EntryKind::kUnknown);  // too short for the second tag
     CHECK(detect_kind(5, bytes({'F', 'O', 'R', 'M', 0, 0, 0, 14, 'X', 'M', 'I', 'D'})) == EntryKind::kUnknown);
     CHECK(to_string(EntryKind::kConfig) == "config");
     CHECK(to_string(EntryKind::kXmidi) == "xmidi");
@@ -155,8 +137,8 @@ TEST_CASE("release: the content hash leaves out the config entry, unknown files 
     CHECK(data_content_hash(small_data_dat('Z')) == base);       // only the sound settings differ
     CHECK(data_content_hash(small_data_dat('X', 'Z')) != base);  // a real entry differs
     CHECK(data_content_hash(bytes({4, 0, 0})).error() == Error::kTruncated);
-    CHECK_FALSE(identify_release(bytes("not the game"), small_data_dat()).has_value());
-    CHECK_FALSE(identify_release(bytes("not the game"), bytes({4, 0, 0})).has_value());
+    CHECK_FALSE(identify_release(text_bytes("not the game"), small_data_dat()).has_value());
+    CHECK_FALSE(identify_release(text_bytes("not the game"), bytes({4, 0, 0})).has_value());
 }
 
 TEST_CASE("real data: the reference release is identified", "[real-data]") {

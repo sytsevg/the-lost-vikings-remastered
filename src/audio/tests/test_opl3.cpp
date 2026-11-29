@@ -11,11 +11,13 @@
 
 #include "assets/assets.hpp"
 #include "assets/audio.hpp"
+#include "assets/tests/game.hpp"
 #include "audio/opl3.hpp"
 #include "audio/player.hpp"
 #include "audio/sequencer.hpp"
 
 using namespace lvr::audio;
+using lvr::test::bytes;
 namespace assets = lvr::assets;
 
 namespace {
@@ -91,14 +93,6 @@ assets::OplDriverTables tables() {
     t.sequencer.controller_defaults = {127, 0, 64, 127, 0, 0, 0, 0, 0};
     t.sequencer.default_programs = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF};
     return t;
-}
-
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int v : values) {
-        out.push_back(static_cast<std::byte>(v));
-    }
-    return out;
 }
 
 // A 2-operator timbre: transpose 0, modulator 20=0x21 40=0x10 60=0xF1 80=0x22 E0=1, feedback/connection 0x06,

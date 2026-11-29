@@ -11,11 +11,13 @@
 
 #include "assets/assets.hpp"
 #include "assets/graphics.hpp"
+#include "assets/tests/game.hpp"
 #include "lvr/level.hpp"
 #include "lvr/render.hpp"
 #include "lvr/sprites.hpp"
 
 using namespace lvr;
+using lvr::test::needs_game_files;
 
 namespace {
 
@@ -293,9 +295,7 @@ TEST_CASE("render: smooth movement: a tick's movement shown evenly, a third of a
 }
 
 TEST_CASE("real data: the shared pictures", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto files = assets::GameFiles::open(LVR_ORIGINAL_DIR);
     REQUIRE(files);
     const auto shared = load_shared_graphics(files->archive());

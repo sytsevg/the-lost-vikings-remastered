@@ -8,38 +8,12 @@
 #include <vector>
 
 #include "assets/assets.hpp"
+#include "assets/tests/game.hpp"
 #include "assets/text.hpp"
 
 using namespace lvr::assets;
-
-namespace {
-
-// The user's own game files in gamedata/original/, opened the way the game opens them. [real-data] tests skip when
-// the folder is missing.
-const lvr::assets::GameFiles& game_or_skip() {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
-    static const auto files = lvr::assets::GameFiles::open(LVR_ORIGINAL_DIR);
-    if (!files) {
-        FAIL(files.error());
-    }
-    return *files;
-}
-
-}  // namespace
-
-namespace {
-
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int value : values) {
-        out.push_back(static_cast<std::byte>(value));
-    }
-    return out;
-}
-
-}  // namespace
+using lvr::test::bytes;
+using lvr::test::game_or_skip;
 
 TEST_CASE("text: a hand-made segment") {
     // Three texts; the last two share an offset. "HI" / "YOU" in a 6x4 box, and an empty one in a 3x2 box.

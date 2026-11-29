@@ -14,36 +14,14 @@
 #include "assets/assets.hpp"
 #include "assets/catalog.hpp"
 #include "assets/script.hpp"
+#include "assets/tests/game.hpp"
 
 using namespace lvr::assets;
+using lvr::test::bytes;
+using lvr::test::game_or_skip;
 using namespace lvr::assets;
 
 namespace {
-
-// The user's own game files in gamedata/original/, opened the way the game opens them. [real-data] tests skip when
-// the folder is missing.
-const lvr::assets::GameFiles& game_or_skip() {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
-    static const auto files = lvr::assets::GameFiles::open(LVR_ORIGINAL_DIR);
-    if (!files) {
-        FAIL(files.error());
-    }
-    return *files;
-}
-
-}  // namespace
-
-namespace {
-
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int value : values) {
-        out.push_back(static_cast<std::byte>(value));
-    }
-    return out;
-}
 
 Instruction decode_ok(const std::vector<std::byte>& code, std::uint16_t pc = 0) {
     const auto instruction = decode_instruction(code, pc);

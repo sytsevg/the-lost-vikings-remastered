@@ -9,6 +9,7 @@
 #include "lvr/entity.hpp"
 #include "lvr/kinds.hpp"
 #include "lvr/play.hpp"
+#include "lvr/shared.hpp"
 #include "lvr/world.hpp"
 
 using namespace lvr;
@@ -59,14 +60,21 @@ struct Stage {
             stand_in->health = 6;
         }
     }
-    // Always active, unless `pinned` is false: the stage is larger than the view.
-    Entity* put(std::uint16_t kind, int x, int y, std::uint16_t argument = 0, std::uint16_t flags = 0,
-                bool pinned = true) {
+    // Always active, unless `pinned` is false: the stage is larger than the view. nullptr if it isn't made.
+    Entity* try_put(std::uint16_t kind, int x, int y, std::uint16_t argument = 0, std::uint16_t flags = 0,
+                    bool pinned = true) {
         if (pinned) {
             flags |= entity_flag::kAlwaysActive;
         }
         world.placements.push_back(Placement{.x = x, .y = y, .kind = kind, .flags = flags, .argument = argument});
         return world.create_placed(static_cast<int>(world.placements.size()) - 1);
+    }
+    // The same, and it is there.
+    Entity* put(std::uint16_t kind, int x, int y, std::uint16_t argument = 0, std::uint16_t flags = 0,
+                bool pinned = true) {
+        Entity* made = try_put(kind, x, y, argument, flags, pinned);
+        REQUIRE(made != nullptr);
+        return made;
     }
     Entity& viking(int slot) { return *world.entities.at(static_cast<std::size_t>(slot)); }
     // Puts a Viking's stand-in somewhere.
@@ -111,7 +119,6 @@ TEST_CASE("platform: up and down between floor and ceiling while its switches ar
     stage.solid(0, 2, kColumns);                                     // a ceiling
     stage.solid(0, 12, kColumns);                                    // a floor
     Entity* platform = stage.put(0xb0, 104, 100, 0x0204, 0, false);  // two pixels a tick, on switch 4
-    REQUIRE(platform != nullptr);
     stage.tick(3);
     CHECK(platform->y == 100);  // its switch is off
     CHECK(platform->acts_as == tile::kPlatform);
@@ -144,8 +151,7 @@ TEST_CASE("platform: one that acts as a wall and squashes; one that goes across 
     World& world = stage.world;
     stage.solid(0, 12, kColumns);
     Entity* press = stage.put(0xa0, 104, 100, 0xc100);  // squashes, a wall, one pixel a tick, no switch
-    REQUIRE(press != nullptr);
-    stage.move_viking(1, 104, 150);  // under it
+    stage.move_viking(1, 104, 150);                     // under it
     stage.tick(40);
     CHECK(press->acts_as == tile::kGround);
     CHECK(stage.viking(1).message == message::kSquashed);
@@ -154,7 +160,6 @@ TEST_CASE("platform: one that acts as a wall and squashes; one that goes across 
     stage.solid(30, 0, 1, kRows);
     stage.solid(14, 0, 1, kRows);
     Entity* crusher = stage.put(0xa5, 300, 40, 0x0200);
-    REQUIRE(crusher != nullptr);
     stage.move_viking(2, 330, 40);  // in its way
     stage.tick(12);
     CHECK(crusher->acts_as == tile::kGround);
@@ -175,7 +180,6 @@ TEST_CASE("platform: one that acts as a wall and squashes; one that goes across 
 TEST_CASE("platform: the one that goes round comes back to where it started") {
     Stage stage{database::kEgypt};
     Entity* platform = stage.put(0x7d, 300, 150, 0);
-    REQUIRE(platform != nullptr);
     stage.tick();
     CHECK((platform->flags & entity_flag::kAlwaysActive) != 0);
     const int x = platform->x;
@@ -197,7 +201,6 @@ TEST_CASE("prehistoric: the brawler walks, turns at a wall, strikes a Viking he 
     stage.solid(0, 12, kColumns);
     stage.solid(20, 0, 1, 12);
     Entity* brawler = stage.put(prehistoric_kind::kBrawler, 200, 184);
-    REQUIRE(brawler != nullptr);
     stage.tick(3);
     CHECK(brawler->acts_as == tile::kEnemy);
     CHECK(brawler->speed_x == px(3));
@@ -213,12 +216,10 @@ TEST_CASE("prehistoric: the brawler walks, turns at a wall, strikes a Viking he 
     CHECK(stage.has(kind::kSpark));
     stage.move_viking(0, 600, 24);
     // A blow he survives throws him; one he doesn't leaves his remains, and he doesn't come back.
-    brawler->message = message::kSwordBlow;
-    brawler->message_value = 1;
+    tell(*brawler, message::kSwordBlow, 1);
     stage.tick();
     CHECK(brawler->health == 3);
-    brawler->message = message::kSwordBlow;
-    brawler->message_value = 5;
+    tell(*brawler, message::kSwordBlow, 5);
     const int placement = brawler->placement;
     stage.tick(3);
     CHECK(!stage.has(prehistoric_kind::kBrawler));
@@ -226,7 +227,6 @@ TEST_CASE("prehistoric: the brawler walks, turns at a wall, strikes a Viking he 
 
     world.gravity = 0x40;
     Entity* fast = stage.put(prehistoric_kind::kFastBrawler, 100, 170, 0, entity_flag::kFalls);
-    REQUIRE(fast != nullptr);
     stage.tick(12);
     CHECK(fast->speed_x == px(4));
     // What the cutscenes tell him.
@@ -249,7 +249,6 @@ TEST_CASE("prehistoric: the spitter is held up by a Viking in his way; his spit 
     World& world = stage.world;
     stage.solid(0, 12, kColumns);
     Entity* spitter = stage.put(prehistoric_kind::kSpitter, 200, 184);
-    REQUIRE(spitter != nullptr);
     stage.tick(2);
     CHECK(spitter->speed_x == px(1));
     stage.move_viking(0, spitter->box.right + 9, 184);
@@ -267,8 +266,7 @@ TEST_CASE("prehistoric: the spitter is held up by a Viking in his way; his spit 
         spitter->message = static_cast<std::uint16_t>(told);
         stage.tick(2);
     }
-    spitter->message = message::kBlast;
-    spitter->message_value = 9;
+    tell(*spitter, message::kBlast, 9);
     stage.tick();
     CHECK(!stage.has(prehistoric_kind::kSpitter));
 
@@ -293,7 +291,6 @@ TEST_CASE("prehistoric: the roller rolls and walks by turns; rolling, blows glan
     Stage stage;
     stage.solid(0, 12, kColumns);
     Entity* roller = stage.put(prehistoric_kind::kRoller, 200, 184);
-    REQUIRE(roller != nullptr);
     stage.tick(2);
     CHECK(roller->speed_x == px(4.5));
     CHECK((roller->hit_mask & 0x4002) == 0x4002);
@@ -320,8 +317,7 @@ TEST_CASE("prehistoric: the roller rolls and walks by turns; rolling, blows glan
     }
     REQUIRE(walking == 1);
     CHECK((roller->hit_mask & 0x0101) == 0x0101);
-    roller->message = message::kSwordBlow;
-    roller->message_value = 1;
+    tell(*roller, message::kSwordBlow, 1);
     stage.tick();
     CHECK(roller->health == 3);
     stage.tick(3);
@@ -334,10 +330,8 @@ TEST_CASE("prehistoric: the roller rolls and walks by turns; rolling, blows glan
     stage.tick();
     CHECK(!stage.has(prehistoric_kind::kRoller));
     Entity* other = stage.put(prehistoric_kind::kRoller, 200, 184);
-    REQUIRE(other != nullptr);
     stage.tick(2);
-    other->message = message::kBlast;
-    other->message_value = 4;
+    tell(*other, message::kBlast, 4);
     stage.tick();
     CHECK(!stage.has(prehistoric_kind::kRoller));
     CHECK(stage.has(kind::kRemains));
@@ -346,8 +340,7 @@ TEST_CASE("prehistoric: the roller rolls and walks by turns; rolling, blows glan
 TEST_CASE("prehistoric: the bridge stands, solid, until its switches come on; then it lies down as floor") {
     Stage stage;
     World& world = stage.world;
-    Entity* bridge = stage.put(prehistoric_kind::kFallingBridge, 104, 168, 0x0002);
-    REQUIRE(bridge != nullptr);
+    stage.put(prehistoric_kind::kFallingBridge, 104, 168, 0x0002);
     stage.tick(2);
     CHECK(world.map.tile_type_at(104, 150) == 0x01);
     CHECK(world.map.tile_type_at(104, 104) == 0x01);
@@ -360,8 +353,7 @@ TEST_CASE("prehistoric: the bridge stands, solid, until its switches come on; th
     }
     CHECK(!stage.has(prehistoric_kind::kFallingBridge));  // part of the map now
     // The kind that stays, with its switches on from the start, facing left.
-    Entity* other = stage.put(prehistoric_kind::kFallingBridge, 400, 168, 0x8002, entity_flag::kFacingLeft);
-    REQUIRE(other != nullptr);
+    stage.put(prehistoric_kind::kFallingBridge, 400, 168, 0x8002, entity_flag::kFacingLeft);
     stage.tick(3);
     CHECK(world.map.tile_type_at(340, 168) == 0x01);
     CHECK(stage.has(prehistoric_kind::kFallingBridge));
@@ -372,8 +364,6 @@ TEST_CASE("prehistoric: a gate is solid while its switches are off; a block fall
     World& world = stage.world;
     Entity* gate = stage.put(prehistoric_kind::kGate, 104, 100, 0x0001);
     Entity* stays_open = stage.put(prehistoric_kind::kGateThatStaysOpen, 140, 100, 0x0001);
-    REQUIRE(gate != nullptr);
-    REQUIRE(stays_open != nullptr);
     stage.tick(2);
     CHECK(gate->acts_as == tile::kGround);
     CHECK((gate->hit_mask & 0x0002) != 0);
@@ -388,7 +378,6 @@ TEST_CASE("prehistoric: a gate is solid while its switches are off; a block fall
 
     stage.solid(0, 12, kColumns);
     Entity* block = stage.put(prehistoric_kind::kFallingBlock, 300, 60);
-    REQUIRE(block != nullptr);
     world.gravity = 0x40;
     stage.move_viking(0, 300, 150);
     stage.tick(60);
@@ -398,7 +387,7 @@ TEST_CASE("prehistoric: a gate is solid while its switches are off; a block fall
     stage.tick(60);
     CHECK(block->y == 184);  // on the floor
     CHECK((block->flags & entity_flag::kFalls) == 0);
-    CHECK(stage.put(prehistoric_kind::kOtherFallingBlock, 340, 184) != nullptr);
+    stage.put(prehistoric_kind::kOtherFallingBlock, 340, 184);
     stage.tick(2);
 }
 
@@ -406,7 +395,6 @@ TEST_CASE("prehistoric: the ground shakes now and then until the switches are on
     Stage stage;
     World& world = stage.world;
     Entity* quake = stage.put(prehistoric_kind::kQuake, 0, 0, 0x0008);
-    REQUIRE(quake != nullptr);
     stage.tick();
     CHECK(quake->countdown >= 0x168);
     quake->countdown = 1;
@@ -421,7 +409,6 @@ TEST_CASE("prehistoric: a bubble rises, dips under a Viking and bursts; the send
     Stage stage;
     World& world = stage.world;
     Entity* bubble = stage.put(prehistoric_kind::kBubble, 104, 200, 0x30);
-    REQUIRE(bubble != nullptr);
     stage.tick(4);
     CHECK(bubble->acts_as == tile::kPlatform);
     CHECK(bubble->y == 196);
@@ -438,8 +425,6 @@ TEST_CASE("prehistoric: a bubble rises, dips under a Viking and bursts; the send
     CHECK(!stage.has(prehistoric_kind::kBubble));  // burst
     Entity* small = stage.put(prehistoric_kind::kSmallBubble, 150, 200);
     Entity* middle = stage.put(prehistoric_kind::kMiddleBubble, 180, 200, 5);
-    REQUIRE(small != nullptr);
-    REQUIRE(middle != nullptr);
     stage.tick(3);
     CHECK(small->speed_y == px(-2));
     CHECK(middle->speed_y == px(-1.5));
@@ -447,13 +432,11 @@ TEST_CASE("prehistoric: a bubble rises, dips under a Viking and bursts; the send
     CHECK(!stage.has(prehistoric_kind::kMiddleBubble));
 
     Entity* sender = stage.put(prehistoric_kind::kSender, 20, 20, 0x0c);
-    REQUIRE(sender != nullptr);
     stage.tick(2);
     CHECK(stage.has(prehistoric_kind::kBubble));
     CHECK(sender->countdown >= 0x12);
     for (const int first : {0x14, 0x19, 0x1e, 0x21, 0x28, 0x36, 0x3c, 0x3d, 0x3e, 0x50}) {
         Entity* another = stage.put(prehistoric_kind::kSender, 20, 20, static_cast<std::uint16_t>(first));
-        REQUIRE(another != nullptr);
         stage.tick(3);
         world.remove(another->slot);
     }
@@ -465,7 +448,6 @@ TEST_CASE("prehistoric: fire comes out of a wall while the switches are on, flie
     World& world = stage.world;
     stage.solid(6, 6);
     Entity* shooter = stage.put(prehistoric_kind::kFireShooterInAWall, 104, 104, 0x0001);
-    REQUIRE(shooter != nullptr);
     stage.tick(3);
     CHECK(!stage.has(prehistoric_kind::kFireball));
     world.switches = 0x0001;
@@ -502,14 +484,13 @@ TEST_CASE("prehistoric: fire comes out of a wall while the switches are on, flie
 TEST_CASE("prehistoric: the relay turns its other switches on once its own are") {
     Stage stage;
     World& world = stage.world;
-    Entity* relay = stage.put(prehistoric_kind::kSwitchRelay, 104, 104, 0x0401);
-    REQUIRE(relay != nullptr);
+    stage.put(prehistoric_kind::kSwitchRelay, 104, 104, 0x0401);
     stage.tick(3);
     CHECK(world.switches == 0);
     world.switches = 0x0001;
     stage.tick(4);
     CHECK(world.switches == 0x0401);
-    CHECK(stage.put(prehistoric_kind::kSwitchRelay, 150, 104, 0x0401) != nullptr);  // one that finds them on already
+    stage.put(prehistoric_kind::kSwitchRelay, 150, 104, 0x0401);  // one that finds them on already
     stage.tick(2);
     CHECK(make_of(Home::kPrehistoric, 0x01) == nullptr);
 }
@@ -518,8 +499,7 @@ TEST_CASE("exit: the level is done when the three Vikings are at it; a world's l
     Stage stage;
     World& world = stage.world;
     world.level = 6;
-    Entity* way_out = stage.put(kind::kExit, 104, 104);
-    REQUIRE(way_out != nullptr);
+    stage.put(kind::kExit, 104, 104);
     stage.tick(3);
     CHECK(!world.level_done);
     stage.move_viking(0, 100, 104);
@@ -539,7 +519,7 @@ TEST_CASE("exit: the level is done when the three Vikings are at it; a world's l
         }
         texts.insert(texts.end(), {6, 3, 'H', 'I', 0});
         last.world.texts = texts;
-        REQUIRE(last.put(kind::kExit, 104, 104) != nullptr);
+        last.put(kind::kExit, 104, 104);
         for (int viking = 0; viking < kVikingSlots; ++viking) {
             last.move_viking(viking, 100, 104);
         }
@@ -557,10 +537,8 @@ TEST_CASE("prehistoric: fire in arcs, three ways by turns; a ledge that falls wh
     stage.solid(0, 12, kColumns);
     world.gravity = 0x40;
     world.switches = 0x0001;
-    Entity* shooter = stage.put(prehistoric_kind::kArcingFireShooter, 104, 104, 0x0001);
-    Entity* plain = stage.put(prehistoric_kind::kFireShooter, 200, 40, 0x0001);
-    REQUIRE(shooter != nullptr);
-    REQUIRE(plain != nullptr);
+    stage.put(prehistoric_kind::kArcingFireShooter, 104, 104, 0x0001);
+    stage.put(prehistoric_kind::kFireShooter, 200, 40, 0x0001);
     stage.tick(3);
     CHECK(stage.has(prehistoric_kind::kArcingFire));
     CHECK(stage.has(prehistoric_kind::kFireball));
@@ -578,7 +556,6 @@ TEST_CASE("prehistoric: fire in arcs, three ways by turns; a ledge that falls wh
 
     stage.solid(30, 8, 3);  // a floor under it, well inside the active area
     Entity* ledge = stage.put(prehistoric_kind::kHangingLedge, 500, 60);
-    REQUIRE(ledge != nullptr);
     stage.tick(2);
     CHECK(ledge->acts_as == tile::kPlatform);
     ledge->message = message::kArrowBlow;
@@ -590,7 +567,6 @@ TEST_CASE("prehistoric: fire in arcs, three ways by turns; a ledge that falls wh
     CHECK(world.map.tile_type_at(500, ledge->y) == 0x05);
 
     Entity* pool = stage.put(prehistoric_kind::kDeadlyPool, 560, 100, 0x0004);
-    REQUIRE(pool != nullptr);
     stage.tick(2);
     CHECK(pool->acts_as == tile::kLava);
     world.switches = 0x0004;
@@ -604,7 +580,6 @@ TEST_CASE("egypt: the hopper runs, hops, strikes a Viking he touches and jumps a
     world.gravity = 0x40;
     stage.solid(0, 12, kColumns);
     Entity* hopper = stage.put(egypt_kind::kHopper, 200, 184);
-    REQUIRE(hopper != nullptr);
     stage.tick(3);
     CHECK(hopper->speed_x == px(3.5));
     bool hopped = false;
@@ -620,8 +595,7 @@ TEST_CASE("egypt: the hopper runs, hops, strikes a Viking he touches and jumps a
     CHECK(stage.viking(0).message == message::kStruck);
     stage.move_viking(0, 600, 24);
     stage.tick(40);
-    hopper->message = message::kSwordBlow;
-    hopper->message_value = 1;
+    tell(*hopper, message::kSwordBlow, 1);
     stage.tick(4);
     CHECK(hopper->health == 3);
     for (const int told : {0x23, 0x22, 0x26, 0x25}) {
@@ -634,8 +608,7 @@ TEST_CASE("egypt: the hopper runs, hops, strikes a Viking he touches and jumps a
     // Spikes under one kill him.
     stage.solid(0, 6, 4);
     world.map.cell(1, 6)->tile_type = 0x14;
-    Entity* unlucky = stage.put(egypt_kind::kHopper, 24, 88);
-    REQUIRE(unlucky != nullptr);
+    stage.put(egypt_kind::kHopper, 24, 88);
     stage.tick(4);
     CHECK(!stage.has(egypt_kind::kHopper));
     CHECK(make_of(Home::kEgypt, 0x01) == nullptr);
@@ -644,12 +617,10 @@ TEST_CASE("egypt: the hopper runs, hops, strikes a Viking he touches and jumps a
 TEST_CASE("egypt: the one in the pot keeps down, comes up and throws; only up he can be touched") {
     Stage stage{database::kEgypt};
     Entity* dweller = stage.put(egypt_kind::kPotDweller, 200, 184);
-    REQUIRE(dweller != nullptr);
     stage.tick(2);
     CHECK(dweller->hit_mask == 0x0200);
     CHECK(dweller->box.top == dweller->box.bottom);
-    dweller->message = message::kSwordBlow;
-    dweller->message_value = 1;
+    tell(*dweller, message::kSwordBlow, 1);
     stage.tick();
     CHECK(dweller->health == 3);
     bool came_up = false;
@@ -662,8 +633,7 @@ TEST_CASE("egypt: the one in the pot keeps down, comes up and throws; only up he
     CHECK(came_up);
     CHECK(threw);
     stage.tick(60);
-    dweller->message = message::kBlast;
-    dweller->message_value = 8;
+    tell(*dweller, message::kBlast, 8);
     stage.tick();
     CHECK(!stage.has(egypt_kind::kPotDweller));
 }
@@ -675,7 +645,6 @@ TEST_CASE("egypt: a ball hit twice falls, rolls and fills its hole; a block is p
     stage.solid(0, 12, kColumns);
     world.map.cell(8, 12)->tile_type = 0x13;  // the hole
     Entity* ball = stage.put(egypt_kind::kBall, 104, 60);
-    REQUIRE(ball != nullptr);
     stage.tick(2);
     ball->message = message::kArrowBlow;
     stage.tick(2);
@@ -691,12 +660,10 @@ TEST_CASE("egypt: a ball hit twice falls, rolls and fills its hole; a block is p
 
     stage.solid(14, 8, 4);  // a ledge
     Entity* block = stage.put(egypt_kind::kPushedBlock, 264, 120);
-    REQUIRE(block != nullptr);
     stage.tick(2);
     CHECK(block->acts_as == tile::kGround);
     for (int i = 0; i < 30 && stage.has(egypt_kind::kPushedBlock) && block->y == 120; ++i) {
-        block->message = message::kPushed;
-        block->message_value = 0x0200;
+        tell(*block, message::kPushed, 0x0200);
         stage.tick();
     }
     CHECK(world.pushing_sound == false);  // it fell: the scrape has stopped
@@ -705,11 +672,9 @@ TEST_CASE("egypt: a ball hit twice falls, rolls and fills its hole; a block is p
     CHECK(world.map.tile_type_at(296, 180) == 0x01);
     // A Viking on the far side of a pushed block is told.
     Entity* other = stage.put(egypt_kind::kPushedBlock, 100, 184);
-    REQUIRE(other != nullptr);
     stage.tick(2);
     stage.move_viking(1, other->box.right + 9, 184);
-    other->message = message::kPushed;
-    other->message_value = 0x0200;
+    tell(*other, message::kPushed, 0x0200);
     stage.tick();
     CHECK(stage.viking(1).message == message::kCrushed);
 }
@@ -718,7 +683,6 @@ TEST_CASE("egypt: a switched cell; a floor of spikes that folds away; a block th
     Stage stage{database::kEgypt};
     World& world = stage.world;
     Entity* cell = stage.put(egypt_kind::kSwitchedCell, 104, 104, 0x0001);
-    REQUIRE(cell != nullptr);
     stage.tick(2);
     CHECK(cell->acts_as == tile::kPlatformStop);
     world.switches = 0x0001;
@@ -727,11 +691,10 @@ TEST_CASE("egypt: a switched cell; a floor of spikes that folds away; a block th
     world.switches = 0;
     stage.tick(2);
     CHECK(world.map.tile_type_at(104, 104) == 0x0a);
-    CHECK(stage.put(egypt_kind::kSwitchedCell, 136, 104, 0) != nullptr);  // one that is on from the start
+    stage.put(egypt_kind::kSwitchedCell, 136, 104, 0);  // one that is on from the start
     stage.tick(2);
 
     Entity* spikes = stage.put(egypt_kind::kSpikedFloor, 300, 104, 0x0002);
-    REQUIRE(spikes != nullptr);
     stage.tick(2);
     CHECK(spikes->acts_as == tile::kSpikes);
     stage.move_viking(0, 300, 88);
@@ -745,7 +708,6 @@ TEST_CASE("egypt: a switched cell; a floor of spikes that folds away; a block th
     stage.solid(0, 12, kColumns);
     world.map.cell(25, 9)->tile_type = 0x0a;
     Entity* block = stage.put(egypt_kind::kSinkingBlock, 408, 60, 0x0008);
-    REQUIRE(block != nullptr);
     stage.tick(2);
     stage.move_viking(1, 408, 44);
     stage.tick(60);
@@ -765,7 +727,6 @@ TEST_CASE("egypt: a platform drops with its switch, rests, and drops for good un
     stage.solid(0, 12, kColumns);
     world.map.cell(6, 6)->tile_type = 0x0a;
     Entity* platform = stage.put(egypt_kind::kDroppingPlatform, 104, 40, 0x0001);
-    REQUIRE(platform != nullptr);
     stage.tick(3);
     CHECK(platform->y == 40);
     world.switches = 0x0001;
@@ -790,7 +751,6 @@ TEST_CASE("egypt: someone to talk to speaks to the Viking being played who comes
     texts.insert(texts.end(), {6, 3, 'H', 'I', 0});
     world.texts = texts;
     Entity* talker = stage.put(egypt_kind::kTalker, 100, 100, 0x0100);
-    REQUIRE(talker != nullptr);
     stage.tick(3);
     CHECK(world.lines.empty());
     stage.move_viking(0, 110, 100);
@@ -798,8 +758,7 @@ TEST_CASE("egypt: someone to talk to speaks to the Viking being played who comes
     CHECK((world.hints_seen & 0x0100) != 0);
     world.lines.clear();
     world.waiting_for_key = false;
-    talker->message = message::kAsked;
-    talker->message_value = 0;
+    tell(*talker, message::kAsked, 0);
     stage.tick();
     talker->message = 0x05;
     stage.tick();
@@ -813,7 +772,6 @@ TEST_CASE("factory: a pair of plates: pressing the one that is up flips the swit
         stage.put(factory_kind::kPlate, 104, 104, 0x0004, entity_flag::kFacingLeft);  // up while the switch is on
     Entity* right = stage.put(factory_kind::kPlate, 136, 104, 0x0004);                // up while it is off
     REQUIRE(left != nullptr);
-    REQUIRE(right != nullptr);
     stage.tick(2);
     CHECK(right->box.top == 104 - 8 - 12);
     CHECK(left->box.top == 104 - 8 + 12);
@@ -843,9 +801,7 @@ TEST_CASE("factory: a press comes down while its switches are on and goes back u
     stage.solid(0, 2, kColumns);
     stage.solid(0, 12, kColumns);
     Entity* press = stage.put(factory_kind::kSlammingPress, 104, 56, 0x0401);
-    Entity* bouncer = stage.put(factory_kind::kPress, 200, 56, 0x0401);
-    REQUIRE(press != nullptr);
-    REQUIRE(bouncer != nullptr);
+    stage.put(factory_kind::kPress, 200, 56, 0x0401);
     stage.tick(3);
     CHECK(press->y == 56);
     world.switches = 0x0001;
@@ -878,12 +834,10 @@ TEST_CASE("factory: a press comes down while its switches are on and goes back u
             moved = moved || piston->y != rest;
         }
         CHECK(moved);
-        piston->message = message::kSwordBlow;
-        piston->message_value = 1;
+        tell(*piston, message::kSwordBlow, 1);
         stage.tick();
         CHECK(piston->health == 3);
-        piston->message = message::kBlast;
-        piston->message_value = 9;
+        tell(*piston, message::kBlast, 9);
         stage.tick();
         world.switches = 0;
     }
@@ -895,10 +849,8 @@ TEST_CASE("factory: tiles that crumble or are shot away, a conveyor, a hatch, a 
     Stage stage{database::kFactory};
     World& world = stage.world;
     stage.solid(6, 6);
-    Entity* tile = stage.put(factory_kind::kCrumblingTile, 104, 104);
+    stage.put(factory_kind::kCrumblingTile, 104, 104);
     Entity* shot_away = stage.put(factory_kind::kShotAwayTile, 136, 104);
-    REQUIRE(tile != nullptr);
-    REQUIRE(shot_away != nullptr);
     stage.tick(2);
     stage.move_viking(0, 104, 88);
     stage.tick(14);
@@ -912,15 +864,13 @@ TEST_CASE("factory: tiles that crumble or are shot away, a conveyor, a hatch, a 
     stage.tick(3);
     CHECK(!stage.has(factory_kind::kShotAwayTile));
 
-    Entity* belt = stage.put(factory_kind::kConveyor8E, 200, 104, 0, entity_flag::kFacingLeft);
-    REQUIRE(belt != nullptr);
+    stage.put(factory_kind::kConveyor8E, 200, 104, 0, entity_flag::kFacingLeft);
     stage.move_viking(1, 200, 88);
     stage.tick(3);
     CHECK(stage.viking(1).x < 200);  // carried to the left
     stage.move_viking(1, 600, 64);
 
     Entity* hatch = stage.put(factory_kind::kHatch, 300, 104, 0x0001);
-    REQUIRE(hatch != nullptr);
     stage.tick(2);
     CHECK(hatch->acts_as == 1);
     world.switches = 0x0001;
@@ -932,8 +882,6 @@ TEST_CASE("factory: tiles that crumble or are shot away, a conveyor, a hatch, a 
 
     Entity* light = stage.put(factory_kind::kBlinkingLight, 400, 104);
     Entity* fixture = stage.put(factory_kind::kCraneControls, 440, 104);
-    REQUIRE(light != nullptr);
-    REQUIRE(fixture != nullptr);
     stage.tick(2);
     CHECK(fixture->acts_as == tile::kThing);
     light->message = message::kAsked;
@@ -946,8 +894,6 @@ TEST_CASE("factory: tiles that crumble or are shot away, a conveyor, a hatch, a 
     // Given its item, a place shows it and flips its switches; the vendor gives another item for it.
     Entity* place = stage.put(factory_kind::kItemPlace, 500, 40, 0x0810);
     Entity* vendor = stage.put(factory_kind::kVendor, 540, 40, 0x0003);
-    REQUIRE(place != nullptr);
-    REQUIRE(vendor != nullptr);
     stage.tick(2);
     CHECK(place->wanted_item == 0x10);
     CHECK(vendor->wanted_item == 0x0e);
@@ -961,7 +907,6 @@ TEST_CASE("factory: tiles that crumble or are shot away, a conveyor, a hatch, a 
     // The one that takes item 0D runs a machine, which a bomb blows up.
     world.cycles.resize(2);
     Entity* machine = stage.put(factory_kind::kItemPlace, 500, 120, 0x040d);
-    REQUIRE(machine != nullptr);
     stage.tick(2);
     machine->message = message::kAsked;
     stage.tick();
@@ -972,8 +917,7 @@ TEST_CASE("factory: tiles that crumble or are shot away, a conveyor, a hatch, a 
     machine->message_value = 2;  // not enough
     stage.tick();
     CHECK(stage.has(factory_kind::kItemPlace));
-    machine->message = message::kBlast;
-    machine->message_value = 3;
+    tell(*machine, message::kBlast, 3);
     stage.tick();
     CHECK(!stage.has(factory_kind::kItemPlace));
     CHECK(stage.has(factory_kind::kBlast));
@@ -987,8 +931,7 @@ TEST_CASE("factory: a dispenser, a furnace, a machine to wreck, a target, a bloc
     World& world = stage.world;
     world.gravity = 0x40;
     stage.solid(0, 12, kColumns);
-    Entity* dispenser = stage.put(factory_kind::kDispenser, 104, 104, 0x0105);
-    REQUIRE(dispenser != nullptr);
+    stage.put(factory_kind::kDispenser, 104, 104, 0x0105);
     stage.tick(3);
     CHECK(!stage.has(kind::kItem));
     world.switches = 0x0100;
@@ -996,8 +939,7 @@ TEST_CASE("factory: a dispenser, a furnace, a machine to wreck, a target, a bloc
     CHECK(stage.has(kind::kItem));
     CHECK(!stage.has(factory_kind::kDispenser));
 
-    Entity* furnace = stage.put(factory_kind::kFurnace, 200, 104, 0x0100);
-    REQUIRE(furnace != nullptr);
+    stage.put(factory_kind::kFurnace, 200, 104, 0x0100);
     stage.move_viking(0, 200, 104);
     stage.tick(3);
     CHECK(stage.viking(0).message == message::kScorched);
@@ -1005,14 +947,11 @@ TEST_CASE("factory: a dispenser, a furnace, a machine to wreck, a target, a bloc
     stage.move_viking(0, 600, 24);
 
     Entity* machine = stage.put(factory_kind::kMachine, 300, 104, 0x0002);
-    REQUIRE(machine != nullptr);
     stage.tick(2);
-    machine->message = message::kSwordBlow;
-    machine->message_value = 1;
+    tell(*machine, message::kSwordBlow, 1);
     stage.tick();
     CHECK(machine->health == 3);
-    machine->message = message::kBlast;
-    machine->message_value = 0x8005;
+    tell(*machine, message::kBlast, 0x8005);
     stage.tick(2);
     CHECK(!stage.has(factory_kind::kMachine));
     CHECK((world.switches & 0x0002) != 0);
@@ -1020,7 +959,6 @@ TEST_CASE("factory: a dispenser, a furnace, a machine to wreck, a target, a bloc
 
     world.broken_picture = 0x0b;
     Entity* target = stage.put(factory_kind::kTarget, 400, 104, 0x0008);
-    REQUIRE(target != nullptr);
     stage.tick(2);
     target->message = message::kArrowBlow;
     stage.tick();
@@ -1028,7 +966,6 @@ TEST_CASE("factory: a dispenser, a furnace, a machine to wreck, a target, a bloc
     CHECK(world.map.cell(25, 6)->metatile == 0x0b);
 
     Entity* block = stage.put(factory_kind::kDroppedBlock, 500, 60, 0x0010);
-    REQUIRE(block != nullptr);
     stage.tick(3);
     CHECK(block->y == 60);
     world.switches |= 0x0010;
@@ -1037,7 +974,7 @@ TEST_CASE("factory: a dispenser, a furnace, a machine to wreck, a target, a bloc
     CHECK(stage.viking(1).message == message::kSquashed);
     CHECK(block->y == 184);
     CHECK(world.map.tile_type_at(500, 184) == 0x01);
-    CHECK(stage.put(factory_kind::kNothing8F, 20, 20) != nullptr);
+    stage.put(factory_kind::kNothing8F, 20, 20);
     stage.tick();
     CHECK(!stage.has(factory_kind::kNothing8F));
 }
@@ -1048,7 +985,6 @@ TEST_CASE("factory: its robots: one walks into the Vikings, one shoots, one flie
     world.gravity = 0x40;
     stage.solid(0, 12, kColumns);
     Entity* walker = stage.put(factory_kind::kWalker, 200, 184);
-    REQUIRE(walker != nullptr);
     stage.tick(3);
     CHECK(walker->speed_x == px(3));
     stage.move_viking(0, walker->x + 14, 184);
@@ -1056,8 +992,7 @@ TEST_CASE("factory: its robots: one walks into the Vikings, one shoots, one flie
     CHECK(stage.viking(0).message == message::kStruck);
     CHECK(walker->speed_x == 0);
     stage.move_viking(0, 600, 24);
-    walker->message = message::kSwordBlow;
-    walker->message_value = 0x8001;
+    tell(*walker, message::kSwordBlow, 0x8001);
     stage.tick();
     CHECK(walker->health == 3);
     stage.tick(3);
@@ -1070,14 +1005,12 @@ TEST_CASE("factory: its robots: one walks into the Vikings, one shoots, one flie
     CHECK(!stage.has(factory_kind::kWalker));
 
     Entity* shooter = stage.put(factory_kind::kShooter, 300, 184);
-    REQUIRE(shooter != nullptr);
     stage.tick(3);
     CHECK(shooter->speed_x == px(3));
     shooter->message = message::kSwordBlow;  // a sword does nothing
     stage.tick();
     CHECK(shooter->health == 4);
-    shooter->message = message::kArrowBlow;
-    shooter->message_value = 1;
+    tell(*shooter, message::kArrowBlow, 1);
     stage.tick();
     CHECK(shooter->health == 3);
     stage.tick(4);
@@ -1094,15 +1027,12 @@ TEST_CASE("factory: its robots: one walks into the Vikings, one shoots, one flie
     CHECK(!stage.has(factory_kind::kShooter));
 
     Entity* turret = stage.put(factory_kind::kTurret, 400, 100);
-    REQUIRE(turret != nullptr);
     stage.tick(0x2b);
     CHECK(stage.has(factory_kind::kShot));
-    turret->message = message::kBlast;
-    turret->message_value = 1;
+    tell(*turret, message::kBlast, 1);
     stage.tick();
     CHECK(turret->health == 3);
-    turret->message = message::kBlast;
-    turret->message_value = 7;
+    tell(*turret, message::kBlast, 7);
     stage.tick();
     CHECK(!stage.has(factory_kind::kTurret));
     stage.tick(60);  // its shots have left or burst
@@ -1116,21 +1046,18 @@ TEST_CASE("factory: its robots: one walks into the Vikings, one shoots, one flie
     stage.move_viking(2, 600, 104);
 
     Entity* flyer = stage.put(factory_kind::kFlyer, 300, 80);
-    REQUIRE(flyer != nullptr);
     bool dropped = false;
     for (int i = 0; i < 40; ++i) {
         stage.tick();
         dropped = dropped || stage.has(factory_kind::kDroppedShot);
     }
     CHECK(dropped);
-    flyer->message = message::kArrowBlow;
-    flyer->message_value = 1;
+    tell(*flyer, message::kArrowBlow, 1);
     stage.tick();
     CHECK(flyer->health == 3);
     flyer->message = 0x05;
     stage.tick(4);
-    flyer->message = message::kArrowBlow;
-    flyer->message_value = 9;
+    tell(*flyer, message::kArrowBlow, 9);
     stage.tick(3);
     CHECK(!stage.has(factory_kind::kFlyer));
 }
@@ -1139,15 +1066,11 @@ TEST_CASE("wacky: walls, cells and plugs that switches work; a target for an arr
     Stage stage{database::kWacky};
     World& world = stage.world;
     Entity* wall = stage.put(wacky_kind::kWall, 104, 104, 0x0001);
-    Entity* cells = stage.put(wacky_kind::kSwitchedCells, 200, 104, 0x0002);
-    Entity* more_cells = stage.put(wacky_kind::kSwitchedCellsOfSecondSet, 264, 104, 0x0002);
-    Entity* plug = stage.put(wacky_kind::kPlug, 328, 104, 0x0004);
+    stage.put(wacky_kind::kSwitchedCells, 200, 104, 0x0002);
+    stage.put(wacky_kind::kSwitchedCellsOfSecondSet, 264, 104, 0x0002);
+    stage.put(wacky_kind::kPlug, 328, 104, 0x0004);
     stage.solid(20, 5);
     stage.solid(20, 7);
-    REQUIRE(wall != nullptr);
-    REQUIRE(cells != nullptr);
-    REQUIRE(more_cells != nullptr);
-    REQUIRE(plug != nullptr);
     stage.tick(2);
     CHECK(wall->acts_as == tile::kGround);
     CHECK(world.map.tile_type_at(200, 104) == 0x0a);
@@ -1167,7 +1090,6 @@ TEST_CASE("wacky: walls, cells and plugs that switches work; a target for an arr
 
     world.shot_picture = 6;
     Entity* target = stage.put(wacky_kind::kArrowTarget, 400, 104, 0x0010);
-    REQUIRE(target != nullptr);
     stage.tick(2);
     target->message = message::kSwordBlow;  // only an arrow counts
     stage.tick();
@@ -1177,8 +1099,7 @@ TEST_CASE("wacky: walls, cells and plugs that switches work; a target for an arr
     CHECK(world.switches == 0x0010);
     CHECK(world.map.cell(25, 6)->metatile == 6);
 
-    Entity* burner = stage.put(wacky_kind::kBurner, 104, 40, 0x0010);
-    REQUIRE(burner != nullptr);
+    stage.put(wacky_kind::kBurner, 104, 40, 0x0010);
     stage.move_viking(0, 170, 40);
     stage.tick(3);
     CHECK(stage.has(wacky_kind::kFlame));
@@ -1204,12 +1125,10 @@ TEST_CASE("wacky: a block is pushed, falls and lands to be pushed on; one waits 
     stage.solid(0, 12, kColumns);
     stage.solid(14, 8, 4);
     Entity* block = stage.put(wacky_kind::kPushedBlock, 264, 120);
-    REQUIRE(block != nullptr);
     stage.tick(2);
     CHECK(block->acts_as == tile::kGround);
     for (int i = 0; i < 30 && block->y == 120; ++i) {
-        block->message = message::kPushed;
-        block->message_value = 0x0200;
+        tell(*block, message::kPushed, 0x0200);
         stage.tick();
     }
     stage.move_viking(0, block->x, 170);
@@ -1218,30 +1137,24 @@ TEST_CASE("wacky: a block is pushed, falls and lands to be pushed on; one waits 
     CHECK(block->y == 184);  // landed, still a block
     stage.move_viking(0, 600, 24);
     stage.move_viking(1, block->box.right + 9, 184);
-    block->message = message::kPushed;
-    block->message_value = 0x0200;
+    tell(*block, message::kPushed, 0x0200);
     stage.tick();
     CHECK(stage.viking(1).message == message::kCrushed);
     stage.move_viking(1, 600, 64);
 
     Entity* fixed = stage.put(wacky_kind::kPushedBlockWaitingForSwitch, 100, 184, 0x0001);
-    REQUIRE(fixed != nullptr);
     stage.tick(2);
-    fixed->message = message::kPushed;
-    fixed->message_value = 0x0200;
+    tell(*fixed, message::kPushed, 0x0200);
     stage.tick(2);
     CHECK(fixed->x == 100);
     world.switches = 0x0001;
     stage.tick(2);
-    fixed->message = message::kPushed;
-    fixed->message_value = 0x0200;
+    tell(*fixed, message::kPushed, 0x0200);
     stage.tick(2);
     CHECK(fixed->x > 100);
 
     Entity* fan = stage.put(wacky_kind::kFan, 400, 100, 0x0002);
-    Entity* lifting = stage.put(wacky_kind::kUpwardFan, 500, 150, 0x0002);
-    REQUIRE(fan != nullptr);
-    REQUIRE(lifting != nullptr);
+    stage.put(wacky_kind::kUpwardFan, 500, 150, 0x0002);
     stage.move_viking(1, 440, 100);
     stage.move_viking(2, 500, 100);
     stage.viking(2).flags |= entity_flag::kFalls;
@@ -1262,15 +1175,13 @@ TEST_CASE("wacky: its enemies: one throws, one runs, strikes and shoots") {
     world.gravity = 0x40;
     stage.solid(0, 12, kColumns);
     Entity* thrower = stage.put(wacky_kind::kThrower, 200, 184);
-    REQUIRE(thrower != nullptr);
     stage.tick(3);
     CHECK(thrower->speed_x == px(4));
     stage.move_viking(0, thrower->box.right + 9, 184);
     stage.tick(2);
     CHECK(thrower->speed_x == 0);  // held up
     stage.move_viking(0, 600, 24);
-    thrower->message = message::kSwordBlow;
-    thrower->message_value = 1;
+    tell(*thrower, message::kSwordBlow, 1);
     stage.tick();
     CHECK(thrower->health == 3);
     stage.tick(6);
@@ -1296,7 +1207,6 @@ TEST_CASE("wacky: its enemies: one throws, one runs, strikes and shoots") {
     CHECK(!stage.has(wacky_kind::kThrown));
 
     Entity* clown = stage.put(wacky_kind::kClown, 200, 184);
-    REQUIRE(clown != nullptr);
     stage.tick(3);
     CHECK(clown->speed_x == px(5));
     clown->countdown = 50;  // not looking for someone to shoot at for a while
@@ -1305,8 +1215,7 @@ TEST_CASE("wacky: its enemies: one throws, one runs, strikes and shoots") {
     CHECK(stage.viking(0).message == message::kStruck);
     stage.move_viking(0, 600, 24);
     stage.tick(6);
-    clown->message = message::kArrowBlow;
-    clown->message_value = 1;
+    tell(*clown, message::kArrowBlow, 1);
     stage.tick();
     CHECK(clown->health == 3);
     bool shot = false;
@@ -1325,8 +1234,8 @@ TEST_CASE("wacky: its enemies: one throws, one runs, strikes and shoots") {
     // Spikes kill them.
     stage.solid(0, 6, 4);
     world.map.cell(1, 6)->tile_type = 0x14;
-    REQUIRE(stage.put(wacky_kind::kClown, 24, 88) != nullptr);
-    REQUIRE(stage.put(wacky_kind::kThrower, 40, 88) != nullptr);
+    stage.put(wacky_kind::kClown, 24, 88);
+    stage.put(wacky_kind::kThrower, 40, 88);
     stage.tick(4);
     CHECK(!stage.has(wacky_kind::kClown));
 }
@@ -1340,8 +1249,6 @@ TEST_CASE("factory: the crane's magnet pulls a crate up, carries it along its ra
     stage.solid(24, 2, 1, 4);
     Entity* magnet = stage.put(factory_kind::kMagnet, 200, 72, 0);
     Entity* crate = stage.put(factory_kind::kCrate, 200, 184);
-    REQUIRE(magnet != nullptr);
-    REQUIRE(crate != nullptr);
     crate->hit_mask = 0x0800;  // magnetic
     stage.tick(3);
     CHECK(crate->y == 184);
@@ -1382,14 +1289,11 @@ TEST_CASE("factory: the crane's magnet pulls a crate up, carries it along its ra
     stage.tick(2);
 
     // A crate is pushed like a block; one with switches is gone when they come on.
-    crate->message = message::kPushed;
-    crate->message_value = 0x0200;
+    tell(*crate, message::kPushed, 0x0200);
     stage.tick();
     CHECK(crate->x > 240);
     Entity* other = stage.put(factory_kind::kCrate, 100, 184, 0x0004);
     Entity* stays = stage.put(factory_kind::kCrate, 60, 184, 0x8004);
-    REQUIRE(other != nullptr);
-    REQUIRE(stays != nullptr);
     stage.tick(2);
     world.switches = 0x0004;
     stage.tick(2);
@@ -1408,7 +1312,6 @@ TEST_CASE("factory: a trolley runs with a crane's controls; a block becomes magn
     world.gravity = 0x40;
     stage.solid(0, 12, kColumns);
     Entity* trolley = stage.put(factory_kind::kTrolley, 300, 100, 1);
-    REQUIRE(trolley != nullptr);
     stage.tick(2);
     stage.move_viking(0, 300, 84);
     for (int i = 0; i < 10; ++i) {
@@ -1424,8 +1327,6 @@ TEST_CASE("factory: a trolley runs with a crane's controls; a block becomes magn
 
     Entity* block = stage.put(factory_kind::kMagneticBlockWaitingForSwitch, 500, 100, 0x0001);
     Entity* loose = stage.put(factory_kind::kMagneticBlock, 540, 100);
-    REQUIRE(block != nullptr);
-    REQUIRE(loose != nullptr);
     stage.tick(30);
     CHECK(block->y == 100);  // waits for its switch
     CHECK(loose->y == 184);  // this kind fell at once
@@ -1465,8 +1366,6 @@ TEST_CASE("tomator: his words, his volleys, the floor going from under him; his 
     stage.solid(0, 12, kColumns);
     Entity* tomator = stage.put(0xc9, 200, 184);
     Entity* part = stage.put(0xca, 200, 184);
-    REQUIRE(tomator != nullptr);
-    REQUIRE(part != nullptr);
     REQUIRE(tomator->slot == 3);
     stage.tick(2);
     CHECK(!world.lines.empty());  // he speaks first
@@ -1521,7 +1420,6 @@ TEST_CASE("tomator: his force field, his shots and the air lock") {
     world.gravity = 0x40;
     stage.solid(0, 12, kColumns);
     Entity* boss = stage.put(0xea, 300, 100);  // a stand-in for Tomator
-    REQUIRE(boss != nullptr);
     Entity* field =
         world.create({.kind = 0xcd, .x = 340, .y = 100, .flags = entity_flag::kAlwaysActive, .creator = boss->slot});
     REQUIRE(field != nullptr);
@@ -1563,10 +1461,8 @@ TEST_CASE("tomator: his force field, his shots and the air lock") {
     CHECK(stage.viking(1).message == message::kShot);
     stage.move_viking(1, 600, 64);
 
-    Entity* lock = stage.put(0xcf, 500, 60, 0x0080);
-    REQUIRE(lock != nullptr);
+    stage.put(0xcf, 500, 60, 0x0080);
     Entity* under = stage.put(0xea, 500, 100);
-    REQUIRE(under != nullptr);
     under->hit_class = 2;
     stage.tick(3);
     CHECK(under->message == 0);
@@ -1602,14 +1498,10 @@ TEST_CASE("game over: a key brings the dead Vikings back one by one, and the lev
     const std::vector<std::uint8_t> texts = short_texts();
     world.texts = texts;
     world.game_over_scene.kept_health = {0, 6, 0};  // Erik and Olaf are dead
-    Entity* director = stage.put(0xd2, 100, 100);
+    stage.put(0xd2, 100, 100);
     Entity* erik = stage.put(0xd4, 120, 100);
     Entity* baleog = stage.put(0xd3, 140, 100);
     Entity* ship = stage.put(0xd6, 200, 100, 1);
-    REQUIRE(director != nullptr);
-    REQUIRE(erik != nullptr);
-    REQUIRE(baleog != nullptr);
-    REQUIRE(ship != nullptr);
     stage.tick(3);
     CHECK(world.pieces.at(static_cast<std::size_t>(erik->sprite.first)).hidden);
     CHECK(!world.pieces.at(static_cast<std::size_t>(baleog->sprite.first)).hidden);
@@ -1638,7 +1530,7 @@ TEST_CASE("game over: a key brings the dead Vikings back one by one, and the lev
     // With everyone alive there is no burning ship.
     Stage alive{database::kSpaceship};
     alive.world.game_over_scene.kept_health = {6, 6, 6};
-    REQUIRE(alive.put(0xd6, 200, 100) != nullptr);
+    alive.put(0xd6, 200, 100);
     alive.tick(2);
     CHECK(!alive.has(0xd6));
 }
@@ -1650,10 +1542,8 @@ TEST_CASE("game over: left alone it asks; No lets GAME OVER drop in and gives up
     world.gravity = 0x40;
     const std::vector<std::uint8_t> texts = short_texts();
     world.texts = texts;
-    Entity* director = stage.put(0xd2, 100, 100);
+    stage.put(0xd2, 100, 100);
     Entity* letters = stage.put(0xd7, 200, 20, 2);
-    REQUIRE(director != nullptr);
-    REQUIRE(letters != nullptr);
     stage.tick(0xcc);
     CHECK(!world.lines.empty());  // TRY AGAIN, with YES and NO
     world.lines.clear();
@@ -1674,14 +1564,14 @@ TEST_CASE("game over: left alone it asks; No lets GAME OVER drop in and gives up
     CHECK((letters->flags & entity_flag::kFalls) == 0);
     stage.tick(0xc8);
     CHECK(world.game_over_scene.give_up);
-    CHECK(stage.put(0xd7, 240, 20, 9) != nullptr);  // not one of the four parts: gone at once
+    stage.put(0xd7, 240, 20, 9);  // not one of the four parts: gone at once
     stage.tick(2);
     // Typing Y answers the question at once.
     Stage other{database::kSpaceship};
     other.world.has_vikings = false;
     other.world.texts = texts;
     other.world.game_over_scene.kept_health = {6, 6, 6};
-    REQUIRE(other.put(0xd2, 100, 100) != nullptr);
+    other.put(0xd2, 100, 100);
     other.tick(0xcc);
     other.world.typed = 'Y';
     other.tick(4);
@@ -1742,15 +1632,14 @@ TEST_CASE("the ones to talk to say what they said before the dialogue table") {
                     for (int v = 0; v < 3; ++v) {
                         stage.move_viking(v, 104 + (4 * v), 100 + (2 * v));
                     }
-                    Entity* talker = stage.put(one.kind, 100, 100, one.argument);
+                    Entity* talker = stage.try_put(one.kind, 100, 100, one.argument);
                     out += "case " + std::to_string(one.database) + " " + std::to_string(one.kind) + " " +
                            std::to_string(one.argument) + " " + std::to_string(seen) + " " + std::to_string(switches) +
                            " " + std::to_string(current) + (talker == nullptr ? " none\n" : "\n");
                     for (int tick = 0; tick < 14; ++tick) {
                         if ((tick == 5 || tick == 9) && world.at(talker == nullptr ? 19 : talker->slot) == talker &&
                             talker != nullptr) {
-                            talker->message = message::kAsked;
-                            talker->message_value = static_cast<std::uint16_t>(current);
+                            tell(*talker, message::kAsked, static_cast<std::uint16_t>(current));
                         }
                         stage.tick();
                         for (const Line& line : world.lines) {

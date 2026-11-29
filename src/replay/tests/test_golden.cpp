@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/tests/game.hpp"
 #include "lvr/render.hpp"
 #include "lvr/session.hpp"
 #include "replay/golden.hpp"
@@ -20,6 +21,7 @@
 #include "replay/replay.hpp"
 
 using namespace lvr::replay;
+using lvr::test::needs_game_files;
 
 namespace {
 
@@ -99,9 +101,7 @@ TEST_CASE("golden: a run as a hash per refresh, written and read back") {
 }
 
 TEST_CASE("the game's session shows what the pixel-matched player shows, refresh by refresh", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 2's replay: the password's box, walking, the inventory, a Viking switch.
     const auto replay = load_replay(std::filesystem::path{LVR_REPLAYS_DIR} / "level-02.replay");
     REQUIRE(replay);

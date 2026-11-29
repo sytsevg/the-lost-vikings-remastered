@@ -11,9 +11,11 @@
 
 #include "assets/assets.hpp"
 #include "assets/audio.hpp"
+#include "assets/tests/game.hpp"
 #include "audio/sequencer.hpp"
 
 using namespace lvr::audio;
+using lvr::test::bytes;
 namespace assets = lvr::assets;
 
 namespace {
@@ -39,14 +41,6 @@ assets::SequencerTables tables() {
     t.controller_defaults = {127, 0xFF, 64, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     t.default_programs = {0, 3, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     return t;
-}
-
-std::vector<std::byte> bytes(std::initializer_list<int> values) {
-    std::vector<std::byte> out;
-    for (const int v : values) {
-        out.push_back(static_cast<std::byte>(v));
-    }
-    return out;
 }
 
 }  // namespace

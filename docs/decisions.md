@@ -189,8 +189,9 @@ directly, so links go to his website.
 - `src/` holds a folder per area, flat inside: `assets` (reading the original's files), `audio`, `image`, `input`,
   `log` (the log, ADR-0023), `lvr` (the engine and the game), `net` (co-op online), `replay` (replays and goldens),
   `exporter`. One file pair per subject, not per type. Every target is defined in `src/CMakeLists.txt`.
-- `<dir>/tests/test_<name>.cpp` tests `<dir>/<name>.*`; each test file stands alone. Tests that need the user's
-  game files are tagged `[real-data]` and skip without them.
+- `<dir>/tests/test_<name>.cpp` tests `<dir>/<name>.*`; a test file has its own fixtures, and what several would
+  each write out again is in a header beside them. Tests that need the user's game files are tagged `[real-data]`
+  and skip without them.
 - Only `image`, the transport, the GPU renderer, the programs' `main.cpp` files and `lv-export` use SDL.
 
 ### ADR-0013: Platforms and one executable

@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "assets/tests/game.hpp"
 #include "input/input.hpp"
 #include "lvr/archive.hpp"
 #include "lvr/kinds.hpp"
@@ -23,6 +24,7 @@
 #include "lvr/showcase.hpp"
 
 using namespace lvr;
+using lvr::test::needs_game_files;
 
 namespace {
 // For a test that listens: a step's sound made into `samples` (SessionSound::made).
@@ -30,9 +32,7 @@ const SessionSound kListening{.modern = false, .soundfont = {}, .live = false, .
 }  // namespace
 
 TEST_CASE("real data: a session shows a picture a refresh and renders their sound", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     CHECK_FALSE(Session::open("/nowhere", 1));
     CHECK_FALSE(Session::open(LVR_ORIGINAL_DIR, 48));
     auto opened = Session::open(LVR_ORIGINAL_DIR, 1, kListening);  // level 2: its password's box waits for a key
@@ -86,9 +86,7 @@ TEST_CASE(
     "session: live, a step makes no sound; each picture's requests are heard when given, and the sound is "
     "made as it is asked for",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = Session::open(LVR_ORIGINAL_DIR, 1, SessionSound{.modern = false, .soundfont = {}, .live = true});
     REQUIRE(opened);
     Session& session = **opened;
@@ -117,9 +115,7 @@ TEST_CASE(
 }
 
 TEST_CASE("real data: a session started at the game's own start goes from the logos to the title", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Under Remaster rules, which a session keeps from scene to scene.
     auto opened = Session::open(LVR_ORIGINAL_DIR, scene::kLogo, {}, Rules::kRemaster);
     REQUIRE(opened);
@@ -137,9 +133,7 @@ TEST_CASE("real data: a session started at the game's own start goes from the lo
 
 TEST_CASE("real data: Remaster rules' zoom widens the view over a moment and closes it again; Vanilla has none",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const Screen::Part original{};
     const auto part_after = [](Session& session, int steps) {
         Screen::Part part;
@@ -206,9 +200,7 @@ TEST_CASE("real data: Remaster rules' zoom widens the view over a moment and clo
 
 TEST_CASE("real data: held by the menu, the play shows itself a little darker, moves on not at all, and zooms",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto played = Session::open(LVR_ORIGINAL_DIR, 1, {}, Rules::kRemaster);
     auto held = Session::open(LVR_ORIGINAL_DIR, 1, {}, Rules::kRemaster);
     REQUIRE(played);
@@ -244,9 +236,7 @@ TEST_CASE("real data: held by the menu, the play shows itself a little darker, m
 }
 
 TEST_CASE("real data: Remaster rules' pictures say what moves between ticks; Vanilla's don't", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 2: the password's box waits for a key; then Erik runs right.
     const auto run = [](Session& session) {
         std::vector<Screen> shown;
@@ -284,9 +274,7 @@ TEST_CASE("real data: Remaster rules' pictures say what moves between ticks; Van
 
 TEST_CASE("real data: Remaster rules' rewind goes back at twice the speed, and the play goes on from there as before",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 2: its password's box is answered (a key pressed anew), then Erik walks right. Every step's pictures,
     // and the refreshes they are for (what a backdrop that moves by itself goes by: the spaceship's stars):
     using Pictures = std::vector<std::vector<std::uint8_t>>;
@@ -380,9 +368,7 @@ TEST_CASE("real data: Remaster rules' rewind goes back at twice the speed, and t
 
 TEST_CASE("real data: Remaster rules' rewind: ten seconds a level, given again when a level starts, shown in a bar",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 2: its password's box answered, and then the Vikings stand.
     const auto keys_of = [](int step) { return static_cast<std::uint16_t>(step < 6 && step % 2 != 0 ? key::kF : 0); };
     auto opened = Session::open(LVR_ORIGINAL_DIR, 1, {}, Rules::kRemaster);
@@ -449,9 +435,7 @@ TEST_CASE("real data: Remaster rules' rewind: ten seconds a level, given again w
 
 TEST_CASE("real data: the quicksave, with the cheat on only: kept in the profile, brought back in this run or another",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "lvr-test-session-quicksave";
     std::filesystem::remove_all(folder);
     const auto keys_of = [](int step) {
@@ -536,9 +520,7 @@ TEST_CASE("real data: the quicksave, with the cheat on only: kept in the profile
 }
 
 TEST_CASE("real data: live, the sound of the rewound seconds is heard backwards", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = Session::open(LVR_ORIGINAL_DIR, 1, SessionSound{.modern = false, .soundfont = {}, .live = true},
                                 Rules::kRemaster);
     REQUIRE(opened);
@@ -572,9 +554,7 @@ TEST_CASE("real data: live, the sound of the rewound seconds is heard backwards"
 }
 
 TEST_CASE("real data: what the minimap has seen is kept in the profile from one run to the next", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "lvr-test-session-profile";
     std::filesystem::remove_all(folder);
     std::vector<std::uint8_t> zoomed_out;
@@ -625,9 +605,7 @@ TEST_CASE("real data: what the minimap has seen is kept in the profile from one 
 
 TEST_CASE("real data: the cheat's next level key skips one level, even while it is held over the change",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = Session::open(LVR_ORIGINAL_DIR, 1);
     REQUIRE(opened);
     Session& session = **opened;
@@ -646,9 +624,7 @@ TEST_CASE("real data: the cheat's next level key skips one level, even while it 
 
 TEST_CASE("real data: Remaster rules' zoom is the player's: a level starts with it, the rewind keeps it",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const std::array<int, 2> farthest{640, 480};
     auto opened = Session::open(LVR_ORIGINAL_DIR, 1, {}, Rules::kRemaster);
     REQUIRE(opened);
@@ -706,9 +682,7 @@ TEST_CASE("real data: Remaster rules' zoom is the player's: a level starts with 
 }
 
 TEST_CASE("real data: the village has no minimap, zoom or rewind: they are the levels'", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = Session::open(LVR_ORIGINAL_DIR, scene::kIntro, {}, Rules::kRemaster);
     REQUIRE(opened);
     Session& session = **opened;
@@ -727,9 +701,7 @@ TEST_CASE("real data: the village has no minimap, zoom or rewind: they are the l
 
 TEST_CASE("real data: Remaster rules' own keys act only in a level being played; elsewhere nothing is kept of them",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // The village: no zoom, minimap or quicksave; the keys are the game's.
     auto village = Session::open(LVR_ORIGINAL_DIR, scene::kIntro, {}, Rules::kRemaster);
     REQUIRE(village);
@@ -771,9 +743,7 @@ TEST_CASE("real data: Remaster rules' own keys act only in a level being played;
 }
 
 TEST_CASE("real data: a scene fades out as it was last shown, with everyone in it", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     for (const Rules rules : {Rules::kVanilla, Rules::kRemaster}) {
         auto opened = Session::open(LVR_ORIGINAL_DIR, 1, {}, rules);
         REQUIRE(opened);
@@ -804,9 +774,7 @@ TEST_CASE("real data: a scene fades out as it was last shown, with everyone in i
 }
 
 TEST_CASE("real data: development tools: to another level, and the view held on a spot there", "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = Session::open(LVR_ORIGINAL_DIR, 1, {}, Rules::kRemaster);
     REQUIRE(opened);
     Session& session = **opened;
@@ -841,9 +809,7 @@ TEST_CASE("real data: development tools: to another level, and the view held on 
 
 TEST_CASE("real data: Remaster rules' effects: lights, glowing colours, what stops light, and particles",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 4, the view held on an electric barrier (it hums: a light along it, and sparks now and then); the same
     // play with the effects and without.
     auto with = Session::open(LVR_ORIGINAL_DIR, 3, {}, Rules::kRemaster);
@@ -908,9 +874,7 @@ TEST_CASE("real data: Remaster rules' effects: lights, glowing colours, what sto
 
 TEST_CASE("real data: Remaster rules' effects: a Viking electrocuted or burning up gives off light while he dies",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // The showcase's deaths: the same play twice, the Viking put there in the one. While he dies there is a light
     // at him that the other play doesn't have (where the lights are doesn't hang on their flicker): blue for
     // electricity, orange for fire. When he is dead it is gone. Electrocuted, a great deal of sparks fly off him:
@@ -984,9 +948,7 @@ TEST_CASE("real data: Remaster rules' effects: a Viking electrocuted or burning 
 
 TEST_CASE("real data: the game's state as bytes for one joining online: short, taken anywhere, the same play on",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto keys_of = [](int step) {
         return static_cast<std::uint16_t>(step < 6 ? (step % 2 != 0 ? key::kF : 0) : key::kRight);
     };
@@ -1029,9 +991,7 @@ TEST_CASE("real data: the game's state as bytes for one joining online: short, t
 
 TEST_CASE("real data: Remaster rules' effects hold still under the original's pause box, as the world does",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 4, the view held on an electric barrier: its light flickers and it sparks, a picture at a time.
     auto opened = Session::open(LVR_ORIGINAL_DIR, 3, {}, Rules::kRemaster);
     REQUIRE(opened);
@@ -1069,9 +1029,7 @@ TEST_CASE(
     "real data: Remaster rules' title, offline, has HOST GAME, JOIN GAME and OPTIONS before QUIT TO DOS; "
     "Escape takes its password back to the menu",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // To the title's menu (Enter, the screen dims and comes back with it), then the keys given.
     const auto at_menu = [](Rules rules) {
         auto opened = Session::open(LVR_ORIGINAL_DIR, scene::kTitle, {}, rules);
@@ -1160,9 +1118,7 @@ TEST_CASE(
     "real data: Remaster rules' title is where the original's is; the pointer on the last of its six choices is drawn "
     "whole, under the playfield",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     const auto at_title = [](Rules rules) {
         auto opened = Session::open(LVR_ORIGINAL_DIR, scene::kTitle, {}, rules);
         REQUIRE(opened);
@@ -1200,9 +1156,7 @@ TEST_CASE(
 
 TEST_CASE("real data: Remaster rules: the menu's QUIT GAME isn't held up by a text waiting for its key",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = Session::open(LVR_ORIGINAL_DIR, 0, {}, Rules::kRemaster);
     REQUIRE(opened);
     Session& session = **opened;
@@ -1223,9 +1177,7 @@ TEST_CASE("real data: Remaster rules: the menu's QUIT GAME isn't held up by a te
 
 TEST_CASE("real data: Remaster rules: the GAME OVER letters are seen as they fall, as under Vanilla rules",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     std::vector<std::uint8_t> vanilla;
     for (const Rules rules : {Rules::kVanilla, Rules::kRemaster}) {
         auto opened = Session::open(LVR_ORIGINAL_DIR, scene::kGameOver, {}, rules);
@@ -1250,9 +1202,7 @@ TEST_CASE("real data: Remaster rules: the GAME OVER letters are seen as they fal
 
 TEST_CASE("real data: Remaster rules: Baleog's arrows are drawn in front of the hint boxes; Vanilla's behind",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 2: Baleog shoots right, past the two hint boxes beside the start. The original takes the arrow's pieces
     // from the back pool, where the boxes' came first and are drawn in front; Remaster rules from the front pool.
     for (const Rules rules : {Rules::kVanilla, Rules::kRemaster}) {
@@ -1278,9 +1228,7 @@ TEST_CASE("real data: Remaster rules: Baleog's arrows are drawn in front of the 
 
 TEST_CASE("real data: Remaster rules' title demos play as their recordings, zoomed out or not: as Vanilla's",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // The title left alone, from its start through the six demos to the first again: under Remaster rules, zoomed
     // out as far as it goes, every entity of a demo where Vanilla rules have it at every step (a
     // larger view takes in more of the level).
@@ -1322,9 +1270,7 @@ TEST_CASE("real data: Remaster rules' title demos play as their recordings, zoom
 
 TEST_CASE("real data: Remaster rules' effects: a Viking teleporting gives off a twirl, going and coming",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 3: a Viking put in the teleporter at (688, 144), which leads to (656, 402). While he fades away and while
     // he comes in, many more particles than the same play without the effects (the twirl, its trails).
     auto with = Session::open(LVR_ORIGINAL_DIR, 2, {}, Rules::kRemaster);
@@ -1359,9 +1305,7 @@ TEST_CASE("real data: Remaster rules' effects: a Viking teleporting gives off a 
 
 TEST_CASE("real data: Remaster rules' volumes are gains on the sound made: the music and the effects play as written",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     // Level 1 under Remaster rules, walked about (its music, and effects with it), at the full volume and at half
     // (a quarter of the loudness): every sample a quarter of the other's. Turned down in the driver instead, the
     // notes would go quiet early.
@@ -1390,9 +1334,7 @@ TEST_CASE("real data: Remaster rules' volumes are gains on the sound made: the m
 // demos, ten minutes with no key pressed, into build/opl-ours.txt (milliseconds, register, value a line), for
 // tools/oplcompare.py to pair with the original's (tools/spotcheck.py opl --slot 39 --frames 36000).
 TEST_CASE("Vanilla rules' Classic sound through the title's demos, for a comparison with the original's", "[.opl]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto opened = Session::open(LVR_ORIGINAL_DIR, scene::kLogo, kListening, Rules::kVanilla);
     REQUIRE(opened);
     Session& session = **opened;

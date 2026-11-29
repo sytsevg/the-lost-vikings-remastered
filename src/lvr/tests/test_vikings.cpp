@@ -7,6 +7,7 @@
 
 #include "lvr/entity.hpp"
 #include "lvr/kinds.hpp"
+#include "lvr/shared.hpp"
 #include "lvr/world.hpp"
 
 using namespace lvr;
@@ -282,8 +283,7 @@ TEST_CASE("vikings: what they are told: hurt, electrocuted, dropped, thrown, tak
     Entity* olaf = world.entities[2].get();
     room.ticks(2);
     // A blow from the left knocks him to the right.
-    erik->message = message::kStruck;
-    erik->message_value = 2;
+    tell(*erik, message::kStruck, 2);
     room.tick();
     CHECK(erik->health == 4);
     CHECK(erik->message == 0);
@@ -291,8 +291,7 @@ TEST_CASE("vikings: what they are told: hurt, electrocuted, dropped, thrown, tak
     CHECK(erik->x != 100);
     CHECK_FALSE(erik->dead);
     // The same with no health left to lose kills.
-    erik->message = message::kStruck;
-    erik->message_value = 0x8000 | 9;
+    tell(*erik, message::kStruck, 0x8000 | 9);
     room.ticks(3);
     CHECK(erik->health == 0);
     CHECK(erik->dead);
@@ -331,8 +330,7 @@ TEST_CASE("vikings: squashed on the ground, pushed down in the air; crushed agai
     erik->message_value = 0xff00;
     room.ticks(6);
     CHECK(erik->dead);
-    baleog->message = message::kSquashed;
-    baleog->message_value = 0x400;
+    tell(*baleog, message::kSquashed, 0x400);
     room.ticks(3);
     CHECK(baleog->dead);
 }
@@ -457,13 +455,11 @@ TEST_CASE("doors, guns: a door opens for a Viking near it; a gun's shot hurts hi
     }
     CHECK(erik->health == 4);
     // Shot at, it takes so much.
-    gun->message = message::kBlast;
-    gun->message_value = 3;
+    tell(*gun, message::kBlast, 3);
     room.tick();
     CHECK(gun->health == 1);
     const int slot = gun->slot;
-    gun->message = message::kBlast;
-    gun->message_value = 3;
+    tell(*gun, message::kBlast, 3);
     room.tick();
     CHECK_FALSE(world.entities.at(static_cast<std::size_t>(slot)));
 }
@@ -592,8 +588,7 @@ TEST_CASE("gunners: he walks, shoots at a Viking he faces, is hurt, and killed")
     }
     CHECK(shot);
     // A blow from the front throws him back; he is hurt, not killed.
-    gunner->message = message::kSwordBlow;
-    gunner->message_value = 2;
+    tell(*gunner, message::kSwordBlow, 2);
     room.tick();
     CHECK(gunner->health == 2);
     CHECK(gunner->speed_x == px(-4));
@@ -610,8 +605,7 @@ TEST_CASE("gunners: he walks, shoots at a Viking he faces, is hurt, and killed")
     room.ticks(2);
     CHECK(gunner->health == 2);
     // Another blow kills: what is left of him lies there for a moment.
-    gunner->message = message::kArrowBlow;
-    gunner->message_value = 0x8002;
+    tell(*gunner, message::kArrowBlow, 0x8002);
     room.tick();
     CHECK_FALSE(room.has(kind::kGunner));
     CHECK(room.has(kind::kRemains));
@@ -1018,8 +1012,7 @@ TEST_CASE("bombers: he strolls and runs, throws three bombs at a Viking level wi
     }
     CHECK(erik->health < 6);
     // Hurt, he runs when he is over it.
-    bomber->message = message::kSwordBlow;
-    bomber->message_value = 1;
+    tell(*bomber, message::kSwordBlow, 1);
     room.ticks(6);
     CHECK(bomber->health == 3);
     // A bomb thrown at a wall bursts there; one sent straight goes for the nearest Viking.
@@ -1100,8 +1093,7 @@ TEST_CASE("items: food heals, the shield adds a point, keys open their locks, th
     CHECK(world.armour[0] == 2);
     use(9);
     CHECK(world.items[0][0] == 9);  // he has one already
-    erik->message = message::kStruck;
-    erik->message_value = 2;
+    tell(*erik, message::kStruck, 2);
     room.ticks(12);
     CHECK(erik->health == 6);
     CHECK(world.armour[0] == 0);
@@ -1186,8 +1178,7 @@ TEST_CASE("vikings: each world's deadly cells: water, lava, spikes, quicksand, r
     }
     Entity* erik = room.vikings();
     room.ticks(2);
-    erik->message = message::kThrown;
-    erik->message_value = static_cast<std::uint16_t>(-0x0c00);
+    tell(*erik, message::kThrown, static_cast<std::uint16_t>(-0x0c00));
     room.ticks(30);
     CHECK(erik->dead);
 }

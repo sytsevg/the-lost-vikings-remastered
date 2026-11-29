@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <memory>
 
+#include "assets/tests/game.hpp"
 #include "input/input.hpp"
 #include "lvr/handler.hpp"
 #include "lvr/names.hpp"
@@ -11,6 +12,7 @@
 
 using namespace lvr;
 using input::Action;
+using lvr::test::needs_game_files;
 
 namespace {
 
@@ -34,9 +36,7 @@ TEST_CASE(
     "real data: handler: a press sets its key's bits, a release clears them though another key with them is "
     "held, the keyboard's repeat sets them again",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto session = opened(0, Rules::kVanilla);
     InputHandler hands{input::original_controls(), false};
     (void)hands.pressed("Left", false, false, *session);
@@ -53,9 +53,7 @@ TEST_CASE(
 
 TEST_CASE("real data: handler: a key during a demo ends it; under Remaster rules an action key, Enter or Escape only",
           "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto vanilla = opened(scene::kIntro, Rules::kVanilla);
     REQUIRE(vanilla->demo());
     InputHandler any{input::original_controls(), false};
@@ -75,9 +73,7 @@ TEST_CASE(
     "real data: handler: under Remaster rules Escape opens the menu in a level being played, and is the "
     "original's pause elsewhere; what the menu asked of the original's boxes waits for a step to take it",
     "[real-data]") {
-    if (!std::filesystem::exists(LVR_ORIGINAL_DIR)) {
-        SKIP("no " LVR_ORIGINAL_DIR " (put your own copy of the game there)");
-    }
+    needs_game_files();
     auto level = opened(0, Rules::kRemaster);
     REQUIRE(level->takes_play_keys());
     InputHandler hands{input::remaster_controls(), true};
