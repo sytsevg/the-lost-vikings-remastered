@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdlib>
 #include <format>
 #include <string>
 #include <utility>
@@ -20,9 +19,7 @@ constexpr std::array<std::string_view, 6> kFirstLines{"OPTIONS",         "KEYBOA
                                                       "RETURN TO LOBBY", "GIVE UP LEVEL", "QUIT GAME"};
 // HOST GAME's lines and JOIN GAME's.
 enum class Host : std::uint8_t { kName, kPort, kStart, kBack };  // (the password: the lobby's)
-constexpr std::size_t kHostLines = 5;
 enum class Join : std::uint8_t { kName, kAddress, kJoin, kBack };
-constexpr std::size_t kJoinLines = 4;
 // What can be typed into them: a name as the game shows it (net::shown_name: letters, digits and spaces, at most 8),
 // a port's digits, a password's four letters and digits (the title's), an address and its port.
 constexpr std::size_t kMostName = 8;
@@ -30,9 +27,7 @@ constexpr std::size_t kMostPort = 5;
 constexpr std::size_t kMostPassword = 4;
 constexpr int kMostPortNumber = 65535;
 enum class Option : std::uint8_t { kSound, kMusic, kEffects, kScreen, kZoom, kMinimap, kLights, kBack };
-constexpr std::size_t kOptions = 8;
 constexpr std::array<std::string_view, Session::kZoomSteps> kZoomNames{"1X", "1.5X", "2X"};
-constexpr std::size_t kControlsAfter = 2;  // after the actions: the defaults, and back
 
 // The box's text, in the font's 8 x 8 characters: an action's name in this many, its keys beside it in the rest.
 constexpr int kCharacter = 8;
@@ -177,22 +172,7 @@ std::optional<int> Menu::level_typed() const {
 }
 
 std::size_t Menu::line_count() const {
-    switch (page_) {
-        case Page::kOptions:
-            return kOptions;
-        case Page::kKeyboard:
-        case Page::kGamepad:
-            return input::kActionCount + kControlsAfter;
-        case Page::kHost:
-            return kHostLines;
-        case Page::kJoin:
-            return kJoinLines;
-        case Page::kLobby:
-            return lobby_host_ ? 3 : 1;
-        case Page::kFirst:
-            break;
-    }
-    return first_lines().size();
+    return lines().size();
 }
 
 void Menu::open_host() {

@@ -280,6 +280,13 @@ TEST_CASE("menu: HOST GAME and JOIN GAME, from the title: lines typed into, chec
           std::vector<std::string>{"NAME", "PORT", "START HOSTING", "BACK"});  // (the password: the lobby's)
     CHECK(menu.lines()[0].value == "PLAYER 1");                                // (no name yet: the one the game gives)
     CHECK(menu.lines()[1].value == "47230");
+    // Up goes round its four lines: there is none past BACK.
+    const std::size_t first_chosen = menu.chosen();
+    for (int press = 0; press < 4; ++press) {
+        CHECK(menu.chosen() < 4);
+        CHECK(menu.press(Key::kUp) == Menu::Asked::kNothing);
+    }
+    CHECK(menu.chosen() == first_chosen);
 
     // The name: typed (letters made capitals, what the font hasn't left out), at most 8; erased; done with Enter.
     CHECK(menu.press(Key::kChoose) == Menu::Asked::kNothing);
