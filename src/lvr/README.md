@@ -73,9 +73,9 @@ lists):
   `viking_things.cpp` (items, keys, the action key), `viking_harm.cpp` (being hurt and dying),
   `viking_worlds.cpp` (what the worlds and scenes have them do), `viking_looks.hpp` (each one's animations and
   speeds).
-- The enemies: `walkers.cpp` (walk and strike), `chargers.cpp` (hop, roll, charge), `shooters.cpp` (shoot at a
-  Viking ahead, walking or flying), `bombers.cpp` (throw in an arc, and the bomb); `enemies.hpp` is what they
-  all share.
+- The enemies: `walkers.cpp` (walk and strike: `Striker` and its three), `chargers.cpp` (hop, roll, charge),
+  `shooters.cpp` (shoot at a Viking ahead, walking or flying: `WalkingShooter` and its three), `bombers.cpp` (throw
+  in an arc: `Thrower`, the bomber and the stone thrower; and the bomb); `enemies.hpp` is what they all share.
 - `shots.cpp` (the guns on walls, every shot that flies, what is left when something bursts), `weapons.cpp`
   (the Vikings' own: the sword, arrows, bullets, sparks), `items.cpp`.
 - `switches.cpp` (what the Vikings work: levers, buttons, locks, targets, places for an item, the teleporter),

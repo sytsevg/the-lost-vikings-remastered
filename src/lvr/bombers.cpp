@@ -18,8 +18,8 @@ namespace {
 // A thrower strolls and runs by turns, for a number of steps picked at random each time, and when a Viking is about
 // level with him (once he is ready again), or in his way, he stops and throws three bombs, each further than the
 // last. Two kinds, the same but for their looks: the spaceship's bomber, and Egypt's stone thrower (who throws the
-// bomber's bombs), whom a scene's director leads too (`kIsLed`).
-template <const anim::ThrowerLooks& kLooks, bool kIsLed>
+// bomber's bombs), whom a scene's director leads too (`IsLed`).
+template <const anim::ThrowerLooks& Shown, bool IsLed>
 class Thrower : public Enemy {
   public:
     Looks looks() const override {
@@ -64,7 +64,7 @@ class Thrower : public Enemy {
         }
     }
     void at_start(World& world) {
-        appear(world, kLooks.appears);
+        appear(world, Shown.appears);
         if (is_falling()) {
             return fall(world);
         }
@@ -111,7 +111,7 @@ class Thrower : public Enemy {
             return;
         }
         if (!on_ground(world)) {
-            world.play(*this, kLooks.strolls);
+            world.play(*this, Shown.strolls);
             return fall(world);
         }
         if (s.count != kBombs || sprite.packed_frame != kLastThrowFrame) {
@@ -154,7 +154,7 @@ class Thrower : public Enemy {
     static constexpr std::int16_t kPace = px(2.5);
 
     // What he is told: a blow; the one a director leads, his orders too.
-    bool told_him(World& world) { return kIsLed ? told_all(world) : told(world); }
+    bool told_him(World& world) { return IsLed ? told_all(world) : told(world); }
 
     // How many steps the next stretch is: one of three, at random.
     std::uint16_t pick(World& world, std::uint16_t often, std::uint16_t sometimes, std::uint16_t otherwise) const {
@@ -164,7 +164,7 @@ class Thrower : public Enemy {
 
     void stroll(World& world) {
         speed_x = kPace;
-        world.play(*this, kLooks.strolls);
+        world.play(*this, Shown.strolls);
         countdown = kTurnedTicks;
         s.count = kPatience;
         s.steps = pick(world, 40, 30, 20);
@@ -174,7 +174,7 @@ class Thrower : public Enemy {
 
     void run(World& world) {
         speed_x = px(6);
-        world.play(*this, kLooks.runs);
+        world.play(*this, Shown.runs);
         s.steps = pick(world, 35, 25, 15);
         s.running = true;
         go(world);
@@ -225,7 +225,7 @@ class Thrower : public Enemy {
 
     // He stops, turns to the nearest Viking, and throws.
     void attack(World& world) {
-        world.play(*this, kLooks.throws);
+        world.play(*this, Shown.throws);
         speed_x = 0;
         s.count = 0;
         if (world.offset_to(*this, world.nearest_viking(*this)).ahead <= 0) {
@@ -264,14 +264,14 @@ class Thrower : public Enemy {
     void led_to_attack(World& world) override {
         s.count = 0;
         speed_x = 0;
-        follow(world, kLooks.throws, Led::kMoving);
+        follow(world, Shown.throws, Led::kMoving);
         s.at = At::kLedAttacking;
     }
     void led_to_stand(World& world) override { lead(world, 0, Led::kAnimated); }
     void led_to_walk(World& world) override { lead(world, kPace, Led::kMoving); }
     void lead(World& world, std::int16_t speed, Led how) {
         speed_x = speed;
-        follow(world, kLooks.strolls, how);
+        follow(world, Shown.strolls, how);
         s.at = At::kLed;
     }
 

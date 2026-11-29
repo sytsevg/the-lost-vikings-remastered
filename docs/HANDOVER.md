@@ -320,6 +320,12 @@ are in [`../GLOSSARY.md`](../GLOSSARY.md).
   and `./scripts/check.sh` (format, constants defined once, every kind's state in its `Saved`, ASan/UBSan build
   with lint, unit tests, coverage of at least 80%). After a change that is only formatting, comments or docs
   neither needs running again. On the host, `./run-dev-env.sh test` does both in the container.
+- **Before reshaping a kind** (merging two, moving steps into a base): the pinned kinds (`test_kinds.cpp`, "every
+  kind ... in the same situations") must stay as they are. They put every kind a level places through 25
+  situations and keep the run as a number: this engine's own, recorded before the kinds were reshaped, so they
+  hold the states no replay reaches without saying those are the original's. A kind that differs is named with
+  its new line; `LVR_PINNED_TRACE=DATABASE:KIND` (hex, as `451:67`) writes what was hashed to
+  `build/pinned-trace.txt`, to compare between two builds. A line is only replaced when the change is meant.
 - **After adding state to `World` or to a kind:** raise `kStateVersion` (a test in `test_play.cpp` fails until
   its sizes and version are brought up to date). `goldens.sh` says when the new state isn't all written out or
   copied: a replay that fails, and matches with `--plain` (the goldens alone).

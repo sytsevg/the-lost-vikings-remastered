@@ -75,9 +75,15 @@ numbers mean another kind in another world. `make_kind` in `kinds.cpp` reads the
   `switches_on(world, argument)`, `vikings_in_row(world, *this, Row::kAbove)`, `squash`, `leave`,
   `gone_for_good`, `was_asked`; an enemy's `appear`, `turn_round`, `turn_from_colleague`, `viking_ahead`,
   `landed_from_fall`, `leave_remains`, `told_all`, `follow`.
-- **Families** share a base only where the rule is one: `Enemy` (being hurt, being led by a scene),
-  `StraightShot` (what flies until something stops it). The walkers each list their own steps in their own
-  order, with the verbs above: on purpose, since they differ in too many small ways to share one.
+- **Families** share a base where the rule is one: `Enemy` (being hurt, being led by a scene), `StraightShot`
+  (what flies until something stops it), `Striker` (the brawlers, the mummy, the clown: walk, turn, strike the
+  Viking who touches), `WalkingShooter` (the shooting robot, the spitter, the thrower: walk, be held up, shoot at
+  a Viking ahead), `Thrower` (the bomber and the stone thrower, one class with two sets of looks). A base holds the
+  states and the steps that are the same; a kind gives what differs as values (its `Ways`: animations, pace,
+  pauses, what turns it round) and overrides the steps where the order of what it looks at is its own (its
+  striking, its shooting): which tests run, and in which order, is behaviour (ADR-0019), so that is never a flag.
+  That a reshaping changed nothing is held by the replays and by the pinned kinds (`test_kinds.cpp`: every kind
+  a level places, in the same situations, the run as a number).
 
 A short one, whole:
 

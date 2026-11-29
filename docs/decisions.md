@@ -66,8 +66,10 @@ use to point here.
   come out the same.
 
 ### ADR-0018: An entity is a class with explicit states
-- One class per kind, derived from `Entity`, with plain data members and an enum of states: one state for each
-  place the original's script waits. `update(World&)` is one tick's turn. No coroutines.
+- A class per kind, derived from `Entity`, with plain data members and an enum of states: one state for each
+  place the original's script waits. `update(World&)` is one tick's turn. No coroutines. Kinds that are the same
+  steps in the same order share their class, or a base that has those steps, and differ by values
+  ([`architecture.md`](architecture.md), "Families").
 - The engine's services (tile tests, moving, gravity, creating entities, the camera) belong to `World`. A snapshot
   copies the world.
 - **A kind keeps everything it remembers in one plain struct nested in its class**, `Saved`, as its member `s`
