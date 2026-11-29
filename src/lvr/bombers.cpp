@@ -154,12 +154,18 @@ class Bomber : public Enemy {
         go(world);
     }
 
+    // One step on, unless something is in his way or the ground ends. Where it ends he turns and goes on counting
+    // his steps, without a tick passing; in a place with no way on either side that is bounded, as the stone
+    // thrower's is.
     void go(World& world) {
-        if (in_his_way(world)) {
-            speed_x = 0;
-            return held_up(world);
-        }
-        if (!can_walk_on(world, *this)) {  // a ledge: he turns
+        for (int turns = 0; turns < 4; ++turns) {
+            if (in_his_way(world)) {
+                speed_x = 0;
+                return held_up(world);
+            }
+            if (can_walk_on(world, *this)) {
+                break;
+            }
             if (!on_ground(world)) {
                 return fall(world);
             }
@@ -426,7 +432,7 @@ class StoneThrower : public Enemy {
         // Where the ground ends he turns and goes on counting his steps, without a tick passing; a place with
         // no way on either side ends when the steps of both paces have (as in the original: bounded here).
         for (int turns = 0; turns < 4; ++turns) {
-            if (blocked(world)) {
+            if (in_his_way(world)) {
                 speed_x = 0;
                 s.at = At::kBlocked;
                 world.animate(*this);
