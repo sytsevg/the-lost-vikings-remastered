@@ -405,15 +405,6 @@ class Trooper : public Enemy {
         bits(hit::kHurtByFire, hit::kBombable, hit::kHurtBySword, hit::kEnemy, hit::kHurtByArrow);
     static constexpr std::uint16_t kCloakTicks = 20;
 
-    static const TileTypes& blocks() {
-        static const TileTypes types = tile_types({tile::kShield});
-        return types;
-    }
-    bool blocked(const World& world) const {
-        return find_beside(world, *this, Side::kAhead, blocks()).has_value() ||
-               find_viking_beside(world, *this, Side::kAhead, vikings()).has_value();
-    }
-
     void set_off(World& world) {
         world.play(*this, anim::kTrooperWalks);
         speed_x = s.pace;
@@ -424,7 +415,7 @@ class Trooper : public Enemy {
         walk(world);
     }
     void walk(World& world) {
-        if (blocked(world)) {
+        if (in_his_way(world)) {
             world.play(*this, anim::kTrooperWaits);
             speed_x = 0;
             countdown = 10;
@@ -434,7 +425,7 @@ class Trooper : public Enemy {
         s.at = At::kWalking;
     }
     void held_up(World& world) {
-        if (!blocked(world)) {
+        if (!in_his_way(world)) {
             return set_off(world);
         }
         world.animate(*this);
@@ -1227,10 +1218,6 @@ class Drone : public Enemy {
     static constexpr std::uint16_t kUpTicks = 20;
     static constexpr std::int16_t kBob = px(2);
 
-    static const TileTypes& blocks() {
-        static const TileTypes types = tile_types({tile::kShield});
-        return types;
-    }
     void set_off(World& world) {
         world.play(*this, anim::kDroneFlies);
         speed_x = px(4);
@@ -1256,7 +1243,7 @@ class Drone : public Enemy {
         fly(world);
     }
     void fly(World& world) {
-        if (find_beside(world, *this, Side::kAhead, blocks())) {
+        if (find_beside(world, *this, Side::kAhead, shield())) {
             turn_round(world);
         }
         world.animate(*this);

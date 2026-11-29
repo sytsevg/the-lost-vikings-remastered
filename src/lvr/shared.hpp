@@ -40,6 +40,16 @@ inline const TileTypes& end_of_its_way() {  // where something that comes down o
     static const TileTypes types = tile_types({tile::kGround, tile::kPlatformStop, tile::kSpikes});
     return types;
 }
+inline const TileTypes& ground_or_stop() {  // what ends the way of something on a rail, or going up
+    static const TileTypes types = tile_types({tile::kGround, tile::kPlatformStop});
+    return types;
+}
+inline const TileTypes& deadly() {  // what kills a Viking, and ends what falls into it
+    static const TileTypes types =
+        tile_types({tile::kWater, tile::kLava11, tile::kLava, tile::kQuicksand, tile::kSpikes, tile::kElectricity,
+                    tile::kSpring, tile::kRotatingSpikes});
+    return types;
+}
 inline const TileTypes& shield() {  // Olaf's, held before him
     static const TileTypes types = tile_types({tile::kShield});
     return types;
@@ -171,6 +181,21 @@ inline bool survives_blow(Entity& entity) {
 
 // --- What the blocks a Viking pushes share ---
 
+// A Viking beside something that is carried along: he is pushed, or crushed against a wall.
+inline void crush_beside(World& world, Entity& entity, Side side) {
+    const auto in_the_way = find_viking_beside(world, entity, side, vikings());
+    if (!in_the_way || in_the_way->entity < 0) {
+        return;
+    }
+    entity.target = in_the_way->entity;
+    if (Entity* other = world.at(entity.target)) {
+        other->message = message::kCrushed;
+        other->message_value =
+            static_cast<std::uint16_t>(entity.speed_x + (entity.kind_value == 0 ? entity.push_x : entity.kind_value));
+        entity.kind_value = 0;
+    }
+}
+
 // A Viking's push (message::kPushed; with it: how fast, and which way): the block goes by it unless a wall is in
 // the way; a Viking on its far side is pushed along, or crushed against what is behind him. True if it went.
 inline bool take_push(World& world, Entity& block) {
@@ -180,17 +205,7 @@ inline bool take_push(World& world, Entity& block) {
         return false;
     }
     block.push_x += by;
-    const auto in_the_way = find_viking_beside(world, block, side, vikings());
-    if (!in_the_way || in_the_way->entity < 0) {
-        return true;
-    }
-    block.target = in_the_way->entity;
-    if (Entity* other = world.at(block.target)) {
-        other->message = message::kCrushed;
-        other->message_value =
-            static_cast<std::uint16_t>(block.speed_x + (block.kind_value == 0 ? block.push_x : block.kind_value));
-        block.kind_value = 0;
-    }
+    crush_beside(world, block, side);
     return true;
 }
 

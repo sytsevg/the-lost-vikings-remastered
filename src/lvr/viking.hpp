@@ -200,8 +200,6 @@ class Viking : public Entity {
     std::uint8_t type_at(const World& world, int at_x, int at_y) const;
     std::uint16_t by_who(std::uint16_t erik, std::uint16_t baleog, std::uint16_t olaf) const;
     const Animation& by_who(const anim::ByViking& each) const;
-    void hide_pieces(World& world) const;
-    void show_pieces(World& world) const;
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one case per place a turn ends
     void resume(World& world);
     void resume_moving(World& world);    // vikings.cpp

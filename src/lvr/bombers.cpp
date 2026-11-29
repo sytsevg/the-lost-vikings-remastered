@@ -173,7 +173,10 @@ class Bomber : public Enemy {
             if (s.count != 0) {
                 --s.count;
             }
-            return next_step(world);
+            if (s.steps == 0) {
+                return s.running ? stroll(world) : run(world);
+            }
+            --s.steps;
         }
         world.animate_on_ground(*this);
         s.at = At::kWalking;
@@ -329,7 +332,7 @@ class StoneThrower : public Enemy {
             return aim(world);
         }
         --s.count;
-        if (!blocked(world)) {
+        if (!in_his_way(world)) {
             return set_off(world);
         }
         world.animate(*this);
@@ -390,15 +393,6 @@ class StoneThrower : public Enemy {
     };
     static constexpr std::uint16_t kThrowOver = 11;
     static constexpr std::int16_t kPace = px(2.5);
-
-    static const TileTypes& blocks() {
-        static const TileTypes types = tile_types({tile::kShield});
-        return types;
-    }
-    bool blocked(const World& world) const {
-        return find_beside(world, *this, Side::kAhead, blocks()).has_value() ||
-               find_viking_beside(world, *this, Side::kAhead, vikings()).has_value();
-    }
 
     // He walks: slowly, for 20, 30 or 40 steps.
     void set_off(World& world) {
@@ -689,7 +683,7 @@ class Bomb : public Entity {
             case State::kFalling:
                 return {stopped_by(solid()),
                         lands_on(solid()),
-                        or_else_lands_on(shield_up()),
+                        or_else_lands_on(shield_overhead()),
                         shield_touched,
                         touching_any(hit::kShieldOverhead, &Saw::shield_overhead),
                         viking};
@@ -703,11 +697,6 @@ class Bomb : public Entity {
   private:
     enum class State : std::uint8_t { kStart, kRising, kFalling, kStraight, kBurst };
     static constexpr int kStraightSpeed = 12;
-
-    static const TileTypes& shield_up() {
-        static const TileTypes types = tile_types({tile::kShieldOverhead});
-        return types;
-    }
 
     // Its speed towards the nearest Viking: the distances across and down halved until the longer is at most
     // 12 pixels a tick, with what the halving drops kept as the fractions.

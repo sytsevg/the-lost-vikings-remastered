@@ -111,7 +111,7 @@ class MovingPlatform : public Entity {
                 saw.viking = kNobody;
             }
             if (!switches_on(world, argument)) {
-                stay_active_under_a_viking(world);
+                stay_active_under_a_viking(world, *this, s.stays_active);
                 return;
             }
             set_off();
@@ -122,24 +122,22 @@ class MovingPlatform : public Entity {
         if (!switches_on(world, argument)) {
             speed_y = 0;
             s.state = State::kWaiting;
-            stay_active_under_a_viking(world);
+            stay_active_under_a_viking(world, *this, s.stays_active);
             return;
         }
-        static const TileTypes walls = tile_types({tile::kGround, tile::kPlatformStop, tile::kSpikes});
-        static const TileTypes ceilings = tile_types({tile::kGround, tile::kPlatformStop});
         if (s.across) {
-            if (find_beside(world, *this, s.forwards ? Side::kAhead : Side::kBehind, walls)) {
+            if (find_beside(world, *this, s.forwards ? Side::kAhead : Side::kBehind, end_of_its_way())) {
                 s.forwards = !s.forwards;
                 set_off();
             }
         } else if (s.down) {
-            if (find_beside(world, *this, Side::kBelow, walls)) {
+            if (find_beside(world, *this, Side::kBelow, end_of_its_way())) {
                 s.down = false;
                 set_off();
             } else if (s.squashes) {
                 squash_below(world, *this);
             }
-        } else if (find_beside(world, *this, Side::kAbove, ceilings)) {
+        } else if (find_beside(world, *this, Side::kAbove, ground_or_stop())) {
             s.down = true;
             set_off();
         }
@@ -182,31 +180,15 @@ class MovingPlatform : public Entity {
     // The rest of a turn on its way.
     void go(World& world) {
         carry_vikings(world, *this);
-        stay_active_under_a_viking(world);
+        stay_active_under_a_viking(world, *this, s.stays_active);
         world.animate(*this);
         if (!s.crushes) {
             return;
         }
-        const auto in_the_way = find_viking_beside(world, *this, s.forwards ? Side::kAhead : Side::kBehind, vikings());
-        if (!in_the_way || in_the_way->entity < 0) {
-            return;
-        }
-        target = in_the_way->entity;
-        if (Entity* viking = world.at(target)) {
-            tell(*viking, message::kCrushed, speed_x + (kind_value == 0 ? push_x : kind_value));
-            kind_value = 0;
-        }
+        crush_beside(world, *this, s.forwards ? Side::kAhead : Side::kBehind);
     }
 
     // Coming down on a Viking that stands under it.
-    void stay_active_under_a_viking(const World& world) {
-        if (s.stays_active) {
-            return;
-        }
-        const bool ridden = find_viking_beside(world, *this, Side::kAbove, vikings()).has_value();
-        stay_active(ridden);
-    }
-
     struct Saved {
         State state = State::kStart;
         bool stays_active = false;
@@ -598,8 +580,7 @@ class OneWayPlatform : public Entity {
         return go(world);
     }
     void when_going(World& world) {
-        static const TileTypes solid = tile_types({tile::kGround, tile::kGround02, tile::kGround20});
-        if (find_beside(world, *this, Side::kAbove, solid)) {
+        if (find_beside(world, *this, Side::kAbove, solid())) {
             world.remove(slot);
             return;
         }
@@ -618,10 +599,7 @@ class OneWayPlatform : public Entity {
     }
     void going(World& world) {
         carry_vikings(world, *this, false);
-        if (!s.stays_active) {
-            const bool ridden = find_viking_beside(world, *this, Side::kAbove, vikings()).has_value();
-            stay_active(ridden);
-        }
+        stay_active_under_a_viking(world, *this, s.stays_active);
         world.animate(*this);
         s.state = State::kGoing;
     }

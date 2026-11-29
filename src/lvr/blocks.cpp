@@ -255,12 +255,7 @@ class FallingBlock : public Entity {
             if (under == slot::kOlaf && olaf_holds_shield_up(world)) {
                 break;
             }
-            Entity* other = world.at(under);
-            if (other == nullptr || speed_y <= 0 || other->hit_class != hit_class::kViking ||
-                other->box.top < box.bottom - 16) {
-                continue;
-            }
-            tell(*other, message::kSquashed, speed_y);
+            lvr::squash(world, *this, under);
         }
     }
 
@@ -440,8 +435,7 @@ class SinkingBlock : public Entity {
                 }
                 break;
             case State::kSinking: {
-                static const TileTypes floors = tile_types({tile::kGround, tile::kPlatformStop, tile::kSpikes});
-                if (find_beside(world, *this, Side::kBelow, floors)) {
+                if (find_beside(world, *this, Side::kBelow, end_of_its_way())) {
                     speed_y = 0;
                     s.state = State::kSunk;
                     break;
@@ -627,15 +621,15 @@ class SinkingPlate : public Entity {
                 world.animate(*this);
                 acts_as = tile::kPlatform;
                 s.state = State::kWaiting;
-                stay_active_under_a_viking(world);
+                stay_active_under_a_viking(world, *this, s.stays_active);
                 return;
             case State::kWaiting:
                 if ((world.switches & s.needs) != s.needs) {
-                    stay_active_under_a_viking(world);
+                    stay_active_under_a_viking(world, *this, s.stays_active);
                     return;
                 }
                 s.state = State::kArmed;
-                stay_active_under_a_viking(world);
+                stay_active_under_a_viking(world, *this, s.stays_active);
                 return;
             case State::kArmed: {
                 static const TileTypes weights = tile_types({tile::kGround});
@@ -643,7 +637,7 @@ class SinkingPlate : public Entity {
                 const int on_it = above ? above->entity : kNobody;
                 Entity* weight = world.at(on_it);
                 if (weight == nullptr || weight->speed_y < 0 || weight->box.bottom + 1 != box.top) {
-                    stay_active_under_a_viking(world);
+                    stay_active_under_a_viking(world, *this, s.stays_active);
                     return;
                 }
                 target = on_it;
@@ -670,15 +664,6 @@ class SinkingPlate : public Entity {
     enum class State : std::uint8_t { kStart, kWaiting, kArmed, kSinking };
     static constexpr std::uint16_t kNeedsSwitch = 0x8000;
     static constexpr std::int16_t kSinkingSpeed = px(2);
-
-    void stay_active_under_a_viking(const World& world) {
-        if (s.stays_active) {
-            return;
-        }
-        static const TileTypes vikings = tile_types({tile::kViking});
-        const bool ridden = find_viking_beside(world, *this, Side::kAbove, vikings).has_value();
-        stay_active(ridden);
-    }
 
     struct Saved {
         State state = State::kStart;
@@ -948,12 +933,6 @@ class HangingLedge : public Entity {
         }
         world.animate(*this);
     }
-    static const TileTypes& deadly() {
-        static const TileTypes types =
-            tile_types({tile::kWater, tile::kLava11, tile::kLava, tile::kQuicksand, tile::kSpikes, tile::kElectricity,
-                        tile::kSpring, tile::kRotatingSpikes});
-        return types;
-    }
     Looks looks_for() const override {
         return s.state == State::kFalling ? Looks{lands_on(solid()), lands_on(deadly())} : Looks{};
     }
@@ -1017,12 +996,6 @@ class Ball : public Entity {
                 break;
         }
         world.animate(*this);
-    }
-    static const TileTypes& deadly() {
-        static const TileTypes types =
-            tile_types({tile::kWater, tile::kLava11, tile::kLava, tile::kQuicksand, tile::kSpikes, tile::kElectricity,
-                        tile::kSpring, tile::kRotatingSpikes});
-        return types;
     }
     Looks looks_for() const override {
         return s.state == State::kFalling

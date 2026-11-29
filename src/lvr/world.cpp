@@ -435,6 +435,15 @@ void World::hide_pieces(const Entity& entity) {
     }
 }
 
+void World::show_after_blink(const Entity& viking, bool erased_too) {
+    Piece& piece = piece_at(viking.sprite.first);
+    piece.blinked_off = false;
+    piece.redraw = 2;
+    if (erased_too) {
+        piece.erase = 0;
+    }
+}
+
 void World::show_pieces(const Entity& entity) {
     for (int index = entity.sprite.first; index < entity.sprite.first + entity.sprite.count; ++index) {
         Piece& piece = piece_at(index);
@@ -685,9 +694,7 @@ bool World::show_lines(const StepInput& input) {
         // The Vikings being played are shown, whatever their blink was at.
         for (const Player& player : playing()) {
             if (const Entity* viking = player.controls && player.viking != kNobody ? at(player.viking) : nullptr) {
-                Piece& piece = piece_at(viking->sprite.first);
-                piece.blinked_off = false;
-                piece.redraw = 2;
+                show_after_blink(*viking, false);
             }
         }
         const Line line = lines[next_line++];
@@ -907,16 +914,6 @@ namespace {
 constexpr int kBlinkTicks = 21;
 constexpr int kJustSwitched = 5;  // what the camera's last move is set to when the Viking changes
 
-// The first piece of a Viking's sprite shown again after a blink.
-void show(Pieces& pieces, const Entity& viking, bool erased_too) {
-    Piece& piece = pieces.at(static_cast<std::size_t>(viking.sprite.first) % pieces.size());
-    piece.blinked_off = false;
-    piece.redraw = 2;
-    if (erased_too) {
-        piece.erase = 0;
-    }
-}
-
 }  // namespace
 
 int World::nearest_viking(const Entity& entity) {
@@ -970,10 +967,7 @@ void World::switch_viking() {
         if (!found) {
             continue;
         }
-        Piece& piece = pieces.at(static_cast<std::size_t>(entities.at(static_cast<std::size_t>(viking))->sprite.first) %
-                                 pieces.size());
-        piece.blinked_off = false;
-        piece.redraw = 2;
+        show_after_blink(*entities.at(static_cast<std::size_t>(viking)), false);
         move_player(who, viking);
         player.camera.moved_x = player.camera.moved_y = kJustSwitched;
     }
@@ -1003,7 +997,7 @@ void World::check_viking_in_view() {
             if (player.shown_viking != kNobody) {
                 const Entity* before = at(player.shown_viking);
                 if (before != nullptr && !before->dead) {
-                    show(pieces, *before, true);
+                    show_after_blink(*before, true);
                 }
             }
             player.shown_viking = player.viking;
@@ -1021,7 +1015,7 @@ void World::check_viking_in_view() {
             piece.erase = 2;
             continue;
         }
-        show(pieces, *viking, true);
+        show_after_blink(*viking, true);
     }
 }
 

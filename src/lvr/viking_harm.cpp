@@ -106,7 +106,7 @@ bool Viking::told(World& world) {
             return true;
         case message::kConversation:
             message = 0;
-            show_pieces(world);
+            world.show_pieces(*this);
             return false;
         case message::kCrushed:
             return crushed(world);
@@ -504,7 +504,7 @@ void Viking::dying(World& world) {
 
 void Viking::becoming_a_mummy(World& world) {
     if (!animation_waits()) {
-        hide_pieces(world);
+        world.hide_pieces(*this);
         world.spawn(*this, egypt_kind::kMummy, x, y, 0, entity_flag::kAlwaysActive | entity_flag::kLargePieces);
         world.animate(*this);
         return wait(At::kBecameAMummy);
@@ -540,7 +540,7 @@ void Viking::dead(World& world) {
         world.items.at(static_cast<std::size_t>(slot)) = {};
         world.chosen_square.at(static_cast<std::size_t>(slot)) = 0;
     }
-    hide_pieces(world);
+    world.hide_pieces(*this);
     wait(At::kDead);
 }
 

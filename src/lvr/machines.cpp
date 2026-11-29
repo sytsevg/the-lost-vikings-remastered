@@ -68,16 +68,12 @@ class Press : public Entity {
                                                    tile::kShieldOverhead, tile::kPlatformStop, tile::kGround20});
         return types;
     }
-    static const TileTypes& ceilings() {
-        static const TileTypes types = tile_types({tile::kGround, tile::kPlatformStop});
-        return types;
-    }
     Looks looks_for() const override {
         switch (s.state) {
             case State::kComingDown:
                 return {lands_on(s.slams ? end_of_its_way() : anything())};
             case State::kGoingUp:
-                return {stopped_above_or_below(ceilings())};
+                return {stopped_above_or_below(ground_or_stop())};
             default:
                 return {};
         }
@@ -182,17 +178,13 @@ class Piston : public Entity {
         }
         world.animate(*this);
     }
-    static const TileTypes& ceilings() {
-        static const TileTypes types = tile_types({tile::kGround, tile::kPlatformStop});
-        return types;
-    }
     // Going out or back: what ends its way, a floor going down or a ceiling going up.
     Looks looks_for() const override {
         if (s.state != State::kGoingOut && s.state != State::kGoingBack) {
             return {};
         }
         const bool down = (s.state == State::kGoingOut) != s.upwards;
-        return down ? Looks{lands_on(end_of_its_way())} : Looks{stopped_above_or_below(ceilings())};
+        return down ? Looks{lands_on(end_of_its_way())} : Looks{stopped_above_or_below(ground_or_stop())};
     }
 
   private:

@@ -25,27 +25,6 @@ std::uint16_t& controls(World& world, std::uint16_t crane) {
     return world.factory.cranes.at(crane < 2 ? crane : 2);
 }
 
-// A Viking beside something that is carried along: he is pushed, or crushed against a wall.
-void crush_beside(World& world, Entity& entity, Side side) {
-    const auto in_the_way = find_viking_beside(world, entity, side, vikings());
-    if (!in_the_way || in_the_way->entity < 0) {
-        return;
-    }
-    entity.target = in_the_way->entity;
-    if (Entity* other = world.at(entity.target)) {
-        other->message = message::kCrushed;
-        other->message_value =
-            static_cast<std::uint16_t>(entity.speed_x + (entity.kind_value == 0 ? entity.push_x : entity.kind_value));
-        entity.kind_value = 0;
-    }
-}
-
-void squash_all_below(World& world, Entity& entity) {
-    for (const int under : vikings_in_row(world, entity, Row::kBelow)) {
-        squash(world, entity, under);
-    }
-}
-
 // The magnet: it runs along its rail while the Viking at its controls holds left or right, and while it is
 // switched on it pulls up what is magnetic under it (crates, and Olaf by his raised shield), holds it against
 // itself and carries it along; switched off, or moved away from, it lets go.
@@ -111,7 +90,7 @@ class Magnet : public Entity {
         }
     }
     Looks looks_for() const override {
-        return s.state == State::kGoingOff && s.going == kGoRight ? Looks{stopped_by(rail_ends())} : Looks{};
+        return s.state == State::kGoingOff && s.going == kGoRight ? Looks{stopped_by(ground_or_stop())} : Looks{};
     }
     void outside_active_area(World& world) override {
         world.stop_sound(*this, effect::kMotor);
@@ -137,12 +116,8 @@ class Magnet : public Entity {
         }
     }
 
-    static const TileTypes& rail_ends() {
-        static const TileTypes types = tile_types({tile::kGround, tile::kPlatformStop});
-        return types;
-    }
     bool at_the_end(const World& world, std::uint16_t way) const {
-        return find_at(world, *this, way == kGoLeft ? box.left - 3 : box.right + 1, y, rail_ends()).has_value();
+        return find_at(world, *this, way == kGoLeft ? box.left - 3 : box.right + 1, y, ground_or_stop()).has_value();
     }
 
     // Standing with the magnet off: what it held is let go.
@@ -403,7 +378,7 @@ class Crate : public Entity {
             world.sound(*this, effect::kBlockLands);
             return rest(world);
         }
-        squash_all_below(world, *this);
+        squash_below(world, *this);
         if (held) {
             return in_the_air(world, State::kHeld);
         }
@@ -435,10 +410,6 @@ class Crate : public Entity {
         }
         return let_go(world);
     }
-    static const TileTypes& viking_above() {
-        static const TileTypes types = tile_types({tile::kViking});
-        return types;
-    }
     Looks looks_for() const override {
         switch (s.state) {
             case State::kResting:
@@ -447,7 +418,7 @@ class Crate : public Entity {
             case State::kFalling:
                 return {stopped_by(solid()), lands_on(ground())};
             case State::kRising:
-                return {stopped_by(solid()), stopped_above_or_below(viking_above()), stopped_above_or_below(solid())};
+                return {stopped_by(solid()), stopped_above_or_below(vikings()), stopped_above_or_below(solid())};
             default:
                 return {};
         }
@@ -487,14 +458,9 @@ class Crate : public Entity {
     }
 
     void push(World& world) {
-        const auto by = static_cast<std::int16_t>(message_value);
-        const Side side = by < 0 ? Side::kBehind : Side::kAhead;
-        if (find_beside(world, *this, side, solid())) {
-            return;
+        if (take_push(world, *this)) {
+            s.pushed = true;
         }
-        push_x += by;
-        s.pushed = true;
-        crush_beside(world, *this, side);
     }
 
     struct Saved {
@@ -573,7 +539,7 @@ class MagneticBlock : public Entity {
             world.sound(*this, effect::kThud);
             return rest(world);
         }
-        squash_all_below(world, *this);
+        squash_below(world, *this);
         if (held) {
             return in_the_air(world, State::kHeld);
         }
@@ -620,23 +586,15 @@ class MagneticBlock : public Entity {
         world.animate(*this);
         s.state = speed_y < 0 ? State::kRising : State::kFalling;
     }
-    static const TileTypes& viking_above() {
-        static const TileTypes types = tile_types({tile::kViking});
-        return types;
-    }
-    static const TileTypes& raised_shield() {
-        static const TileTypes types = tile_types({tile::kShieldOverhead});
-        return types;
-    }
     Looks looks_for() const override {
         switch (s.state) {
             case State::kResting:
             case State::kHeld:
                 return {stopped_by(solid())};
             case State::kFalling:
-                return {stopped_by(solid()), lands_on(raised_shield()), lands_on(solid())};
+                return {stopped_by(solid()), lands_on(shield_overhead()), lands_on(solid())};
             case State::kRising:
-                return {stopped_by(solid()), stopped_above_or_below(viking_above()), stopped_above_or_below(solid())};
+                return {stopped_by(solid()), stopped_above_or_below(vikings()), stopped_above_or_below(solid())};
             case State::kOverShield:
                 return {touching_any(hit::kShieldOverhead, &Saw::shield)};
             default:
@@ -705,9 +663,8 @@ class Trolley : public Entity {
             stay_active_under_a_viking(world, *this, s.stays_active);
             return;
         }
-        static const TileTypes rail_ends = tile_types({tile::kGround, tile::kPlatformStop});
         const bool at_the_end =
-            find_at(world, *this, s.going == kGoLeft ? box.left - 4 : box.right + 4, y, rail_ends).has_value();
+            find_at(world, *this, s.going == kGoLeft ? box.left - 4 : box.right + 4, y, ground_or_stop()).has_value();
         for (int from = 0; from < kVikingSlots && !at_the_end;) {
             const int rider = find_in_row(world, *this, Row::kAbove, vikings(), true, from);
             if (rider == kNobody) {
@@ -724,11 +681,7 @@ class Trolley : public Entity {
         stay_active_under_a_viking(world, *this, s.stays_active);
         world.animate(*this);
     }
-    static const TileTypes& rail_ends() {
-        static const TileTypes types = tile_types({tile::kGround, tile::kPlatformStop});
-        return types;
-    }
-    Looks looks_for() const override { return s.going != 0 ? Looks{stopped_by(rail_ends())} : Looks{}; }
+    Looks looks_for() const override { return s.going != 0 ? Looks{stopped_by(ground_or_stop())} : Looks{}; }
     void outside_active_area(World& world) override { leave(world, *this); }
 
   private:

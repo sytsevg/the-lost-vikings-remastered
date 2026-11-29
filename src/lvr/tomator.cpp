@@ -783,16 +783,10 @@ class TomatorPart : public Entity {
                     break;
                 case tomator_pose::kHidden:
                 case tomator_pose::kShown:
-                    for (int index = sprite.first; index < sprite.first + sprite.count; ++index) {
-                        Piece& piece = world.piece_at(index);
-                        piece.hidden = pose == tomator_pose::kHidden;
-                        if (pose == tomator_pose::kHidden) {
-                            piece.erase |= 2U;
-                        } else {
-                            piece.blinked_off = false;
-                            piece.redraw = 2;
-                            piece.erase = 0;
-                        }
+                    if (pose == tomator_pose::kHidden) {
+                        world.hide_pieces(*this);
+                    } else {
+                        world.show_pieces(*this);
                     }
                     pose = tomator_pose::kStands;
                     break;
@@ -1163,13 +1157,10 @@ class ElectricBar : public Entity {
         }
         world.animate(*this);
     }
-    static const TileTypes& ends() {
-        static const TileTypes types = tile_types({tile::kGround, tile::kPlatformStop});
-        return types;
-    }
     Looks looks_for() const override {
-        return started() ? Looks{stopped_above_or_below(ends()), touching_any(hit::kVikingInField, &Saw::other)}
-                         : Looks{};
+        return started()
+                   ? Looks{stopped_above_or_below(ground_or_stop()), touching_any(hit::kVikingInField, &Saw::other)}
+                   : Looks{};
     }
 };
 

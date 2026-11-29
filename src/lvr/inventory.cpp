@@ -292,10 +292,7 @@ void open_inventory(World& world, int player) {
     inventory.choosing = true;
     // His Viking is shown, whatever his blink was at.
     if (const Entity* viking = world.at(owner.viking())) {
-        Piece& piece = world.piece_at(viking->sprite.first);
-        piece.blinked_off = false;
-        piece.redraw = 2;
-        piece.erase = 0;
+        world.show_after_blink(*viking, true);
     }
     cursor_to_chosen(owner);
     find_within_reach(owner);

@@ -107,24 +107,6 @@ const Animation& Viking::by_who(const anim::ByViking& each) const {
     return each.at(s.who == kind::kErik ? 0 : (s.who == kind::kBaleog ? 1 : 2));
 }
 
-void Viking::hide_pieces(World& world) const {
-    for (int index = sprite.first; index < sprite.first + sprite.count; ++index) {
-        Piece& piece = world.piece_at(index);
-        piece.hidden = true;
-        piece.erase |= 2U;
-    }
-}
-
-void Viking::show_pieces(World& world) const {
-    for (int index = sprite.first; index < sprite.first + sprite.count; ++index) {
-        Piece& piece = world.piece_at(index);
-        piece.hidden = false;
-        piece.blinked_off = false;
-        piece.redraw = 2;
-        piece.erase = 0;
-    }
-}
-
 // --- The turn ---
 
 // Each state belongs to one of five subjects, and its turn is with them.

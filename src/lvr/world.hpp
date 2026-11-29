@@ -570,6 +570,8 @@ class World : public WorldState {
     // Its pieces not drawn, and drawn again.
     void hide_pieces(const Entity& entity);
     void show_pieces(const Entity& entity);
+    // The first piece of a Viking's sprite shown again, whatever his blink was at (`erased_too`: nor erased first).
+    void show_after_blink(const Entity& viking, bool erased_too);
     // After the tick's own moves: the entities another one moves. One attached to an entity faces as it does and
     // goes to its place plus its own push; one moved freely goes by its push as it is.
     void move_attached();

@@ -312,10 +312,6 @@ class DroneShot : public Entity {
         }
         world.animate(*this);
     }
-    static const TileTypes& solid() {
-        static const TileTypes types = tile_types({tile::kGround, tile::kGround02, tile::kGround20});
-        return types;
-    }
     Looks looks_for() const override {
         return started() ? Looks{stopped_by(solid()), touching_any(hit::kShield, &Saw::shield),
                                  touching_any(hit::kViking, &Saw::viking)}
