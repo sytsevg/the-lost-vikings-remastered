@@ -78,7 +78,8 @@ numbers mean another kind in another world. `make_kind` in `kinds.cpp` reads the
 - **Families** share a base where the rule is one: `Enemy` (being hurt, being led by a scene), `StraightShot`
   (what flies until something stops it), `Striker` (the brawlers, the mummy, the clown: walk, turn, strike the
   Viking who touches), `WalkingShooter` (the shooting robot, the spitter, the thrower: walk, be held up, shoot at
-  a Viking ahead), `Thrower` (the bomber and the stone thrower, one class with two sets of looks). A base holds the
+  a Viking ahead), `Thrower` (the bomber and the stone thrower, one class with two sets of looks), `GoesWhenSwitched` (a
+  gate, a wall, a plug, a spiked floor, a pool: stands, and goes for good when its switches come on). A base holds the
   states and the steps that are the same; a kind gives what differs as values (its `Ways`: animations, pace,
   pauses, what turns it round) and overrides the steps where the order of what it looks at is its own (its
   striking, its shooting): which tests run, and in which order, is behaviour (ADR-0019), so that is never a flag.

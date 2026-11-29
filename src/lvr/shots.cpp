@@ -15,68 +15,47 @@ namespace lvr {
 
 namespace {
 
-// A gun on a wall: a shot every thirty ticks, the way it faces. Enough damage destroys it for good.
-class Gun : public Entity {
+// A gun on a wall: a shot every so many ticks, the way it faces. Only bombs harm it, and enough of them destroy it
+// for good. Two kinds: the spaceship's gun (a bullet every thirty ticks, the first at once) and the factory's turret
+// (its own shot every forty).
+class WallGun : public Entity {
   public:
     void update(World& world) override {
+        const Ways& ways = kind == factory_kind::kTurret ? kTurret : kGun;
         if (first_turn()) {
-            world.play(*this, anim::kGunWaits);
-            count_down();
+            world.play(*this, ways.waits);
+            count_down_from(ways.first_after);
             world.animate(*this);
             return;
         }
-        if (message != 0) {
-            if (message == message::kBlast) {
-                if (message_value >= health) {
-                    gone_for_good(world, *this);
-                    return;
-                }
-                health -= message_value;
-                message_value = 0;
+        if (message == message::kBlast) {
+            if (message_value >= health) {
+                return gone_for_good(world, *this);
             }
-            message = 0;
+            health -= message_value;
+            message_value = 0;
         }
+        message = 0;
         if (countdown == 0) {
-            world.play(*this, anim::kGunFires);
-            countdown = kTicksBetweenShots;
-            world.sound(*this, effect::kShot30);
-            world.spawn(*this, kind::kBullet, x + (facing_left() ? -4 : 4), y - 8);
+            world.play(*this, ways.fires);
+            countdown = ways.every;
+            world.sound(*this, ways.sound);
+            world.spawn(*this, ways.shot, x + (facing_left() ? -ways.ahead : ways.ahead), y - 8);
         }
         world.animate(*this);
     }
 
   private:
-    static constexpr std::uint16_t kTicksBetweenShots = 30;
-};
-
-// A gun on a wall that shoots every forty ticks. Only bombs harm it.
-class Turret : public Entity {
-  public:
-    void update(World& world) override {
-        if (first_turn()) {
-            world.play(*this, anim::kTurretWaits);
-            count_down_from(kEvery);
-        } else {
-            if (message == message::kBlast) {
-                if (message_value >= health) {
-                    return gone_for_good(world, *this);
-                }
-                health -= message_value;
-                message_value = 0;
-            }
-            message = 0;
-            if (countdown == 0) {
-                world.play(*this, anim::kTurretShoots);
-                world.spawn(*this, factory_kind::kShot, x + (facing_left() ? -8 : 8), y - 8);
-                world.sound(*this, effect::kShot33);
-                countdown = kEvery;
-            }
-        }
-        world.animate(*this);
-    }
-
-  private:
-    static constexpr std::uint16_t kEvery = 40;
+    struct Ways {
+        Animation waits, fires;
+        std::uint16_t first_after, every;  // ticks: before the first shot, and between two
+        std::uint8_t sound;
+        std::uint16_t shot;  // the kind it shoots
+        int ahead;           // where the shot starts, ahead of it
+    };
+    static constexpr Ways kGun{anim::kGunWaits, anim::kGunFires, 0, 30, effect::kShot30, kind::kBullet, 4};
+    static constexpr Ways kTurret{anim::kTurretWaits, anim::kTurretShoots, 40, 40,
+                                  effect::kShot33,    factory_kind::kShot, 8};
 };
 
 // Where fire comes out of a wall, every 40 ticks while its switches are on. One kind is gone once its cell of
@@ -516,8 +495,8 @@ class Blast : public Entity {
 
 std::span<const KindOf> shots() {
     static constexpr KindOf kList[] = {
-        {Home::kAnywhere, kind::kGun, make<Gun>},
-        {Home::kFactory, factory_kind::kTurret, make<Turret>},
+        {Home::kAnywhere, kind::kGun, make<WallGun>},
+        {Home::kFactory, factory_kind::kTurret, make<WallGun>},
         {Home::kPrehistoric, prehistoric_kind::kFireShooter, make<FireShooter>},
         {Home::kPrehistoric, prehistoric_kind::kArcingFireShooter, make<FireShooter>},
         {Home::kPrehistoric, prehistoric_kind::kFireShooterInAWall, make<FireShooter>},

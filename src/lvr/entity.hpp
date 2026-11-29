@@ -223,7 +223,7 @@ std::unique_ptr<Kind> make_entity(Args&&... args) {
 // it: the kind is then written out and read back without its fields being named anywhere, and adding a field is
 // only adding it to the struct. `Base` is the class it is derived from. (A kind others are derived from names its
 // member otherwise, and says so: LVR_SAVES_AS.) That a kind has no state outside its `Saved` is held by
-// tools/kind_state.py in the checks; that it has no other member at all, here, by its size.
+// scripts/kind_state.py in the checks; that it has no other member at all, here, by its size.
 #define LVR_SAVES_AS(Base, member)                                                                             \
     void save(::lvr::Writer& to) const override {                                                              \
         static_assert(sizeof(std::remove_cvref_t<decltype(*this)>) == sizeof(::lvr::WithSaved<Base, Saved>),   \

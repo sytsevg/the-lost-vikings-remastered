@@ -277,8 +277,23 @@ are in [`../GLOSSARY.md`](../GLOSSARY.md).
 - **Co-op's snapshots.** Rollback keeps a copy of the world before every step, as the rewind does (an allocation
   per entity under Remaster rules): to be measured before anything is made flatter.
 - **A gamepad can't type** into a page's lines (the names, the address); it chooses them.
-- **The tests:** the Vanilla kinds' unit tests that the goldens pin could go, after measuring what each adds (the
-  unit tests' coverage is 82%, the minimum 80%, ADR-0002).
+- **The tests:** the unit tests' coverage is 87% with the game's files (the pinned kinds add five points), the
+  minimum 80% (ADR-0002). The kinds' unit tests are not what the replays pin: they run without the game's files,
+  and reach states no replay does, so they stay. None of the unit tests, the pinned kinds included, is compared
+  with the original: only the replays are, through their goldens.
+- **A test that fails now and then:** "a game online rises from black as the original's level does"
+  (`test_front.cpp`), on the lobby's last picture not being dark yet: a matter of real time over the local
+  connection (12 runs of 40 before the kinds were reshaped, 1 of 40 after: by chance, nothing there was touched).
+- **Making the code smaller, what is left** of what a reading of every source file found (behaviour unchanged):
+  the small kinds that differ by values only (the fire emitters, the drops that fall and hurt, what is solid or
+  open by its switches), a base for the settling and the pushed block and one for the crate and the magnetic
+  block, the two talkers that are one; the settings as one table for the profile's file and the menu's rows
+  (a setting is named in eight places today); `Menu::take_key` and `take_pad` as one; the six messages
+  `net/protocol.cpp` still writes and reads apart from `fields()`; `places.cpp`'s table of operands, which is
+  `assets/script.cpp`'s again; the tests' stages (the same set-up in five files of `src/lvr/tests`). Looked at
+  and left: the scene trooper's and the charger's own `told_all`, the four switches that are hit and gone (each
+  a dozen lines, clearer apart), `tools/reach_replays.py` (it reads `acts_as` and `box`, which `lv-export` no
+  longer writes).
 - **Not checked by anything but the eye:** whatever the GPU renderer shows beyond the original's view, and
   whether a level still plays well zoomed out (enemies run for longer and further; nothing resets as often).
 - **The GPU renderer has run on few graphics cards** and the container's software driver. Vulkan only.
