@@ -479,12 +479,14 @@ class Trooper : public Enemy {
     LVR_SAVES(Enemy)
 };
 
-// A robot that walks back and forth and shoots at a Viking ahead who is level with it. Olaf's shield, or a
-// Viking in its way, holds it up, and then it shoots too. A sword does nothing to it.
-class ShootingRobot : public Enemy {
+// What the walking shooters share (the factory's shooting robot, the prehistoric spitter, the wacky world's
+// thrower): they walk back and forth, turn at walls, ledges and each other, and shoot at a Viking ahead who is
+// level with them; Olaf's shield, or a Viking in their way, holds them up, and then they shoot too. A kind says how
+// it looks and walks (ways()), what its shooting is (when_shooting) and what is its own.
+class WalkingShooter : public Enemy {
   public:
     Looks looks() const override {
-        switch (s.at) {
+        switch (shooter.at) {
             case At::kWalking:
                 return {stopped_by(walls()), touching_an_enemy()};
             case At::kFalling:
@@ -495,10 +497,31 @@ class ShootingRobot : public Enemy {
     }
 
   protected:
-    void turn(World& world) override {
-        switch (s.at) {
+    enum class At : std::uint8_t { kStart, kWalking, kHeldUp, kShooting, kFalling, kHurt, kLed, kLedShooting };
+    struct Ways {
+        Animation appears, walks, shoots;
+        Animation falls{};             // place 0: he falls as he walks
+        std::int16_t pace = 0;         // across, a tick
+        std::uint16_t walk_ticks = 0;  // before he looks for a Viking again as he sets off; 0: at once
+        bool kept_on_ground = true;    // walking and held up, he is put on the ground under him
+    };
+    static constexpr std::uint16_t kHeldUpTicks = 4;
+    static constexpr int kLevelWith = 16;
+
+    virtual const Ways& ways() const = 0;
+    // A turn of shooting, by a director's order (At::kLedShooting) or his own.
+    virtual void when_shooting(World& world) = 0;
+    virtual void when_hurt(World& /*world*/) {}
+    // What ends his turn before anything he is told: the thrower's spikes.
+    virtual bool dies(World& /*world*/) { return false; }
+    // The ground ahead of him to walk on, and under him.
+    virtual bool way_on(const World& world) const { return can_walk_on(world, *this); }
+    virtual bool grounded(const World& world) const { return on_ground(world); }
+
+    void turn(World& world) final {
+        switch (shooter.at) {
             case At::kStart:
-                appear(world, anim::kShooterAppears);
+                appear(world, ways().appears);
                 if (is_falling()) {
                     return fall(world);
                 }
@@ -510,197 +533,6 @@ class ShootingRobot : public Enemy {
             case At::kShooting:
             case At::kLedShooting:
                 return when_shooting(world);
-            case At::kFalling:
-                return when_falling(world);
-            case At::kLed:
-                if (told_all(world)) {
-                    return;
-                }
-                return led_on(world);
-        }
-    }
-    void when_walking(World& world) {
-        if (saw.wall) {
-            turn_round(world);
-        }
-        turn_from_colleague(world);
-        if (told_all(world)) {
-            return;
-        }
-        stay_in_view(world);
-        if (!can_walk_on(world, *this)) {
-            if (!on_ground(world)) {
-                return fall(world);
-            }
-            turn_round(world);
-        }
-        if (countdown == 0 && viking_ahead(world, 16)) {
-            return shoot(world);
-        }
-        return walk(world);
-    }
-    void when_held_up(World& world) {
-        if (told_all(world)) {
-            return;
-        }
-        if (!on_ground(world)) {
-            return fall(world);
-        }
-        if (countdown != 0) {
-            return held_up(world);
-        }
-        return shoot(world);
-    }
-    void when_shooting(World& world) {
-        if (animation_over()) {
-            if (s.at == At::kLedShooting) {
-                speed_x = 0;
-                follow(world, anim::kShooterWalks, Led::kAnimated);
-                s.at = At::kLed;
-                return;
-            }
-            countdown = 30;
-            return set_off(world);
-        }
-        if (sprite.packed_frame == kShotFrame && !s.shot) {
-            s.shot = true;
-            world.spawn(*this, factory_kind::kShot, x + (facing_left() ? -12 : 12), y - 8);
-            world.sound(*this, effect::kShot33);
-        }
-        if (told_all(world)) {
-            return;
-        }
-        if (s.at == At::kLedShooting) {
-            set_flag(entity_flag::kPutOnGround);
-        }
-        world.animate(*this);
-    }
-    void when_falling(World& world) {
-        if (landed_from_fall()) {
-            return set_off(world);
-        }
-        if (told_all(world)) {
-            return;
-        }
-        world.animate(*this);
-    }
-    void recovered(World& world) override { shoot(world); }
-
-  private:
-    enum class At : std::uint8_t { kStart, kWalking, kHeldUp, kShooting, kFalling, kLed, kLedShooting };
-    static constexpr std::uint16_t kShotFrame = 6;
-
-    void set_off(World& world) {
-        world.play(*this, anim::kShooterWalks);
-        speed_x = px(3);
-        walk(world);
-    }
-    void walk(World& world) {
-        if (in_his_way(world)) {
-            speed_x = 0;
-            countdown = 4;
-            return held_up(world);
-        }
-        world.animate_on_ground(*this);
-        s.at = At::kWalking;
-    }
-    void held_up(World& world) {
-        if (!in_his_way(world)) {
-            return set_off(world);
-        }
-        world.animate_on_ground(*this);
-        s.at = At::kHeldUp;
-    }
-    void shoot(World& world) {
-        world.play(*this, anim::kShooterShoots);
-        speed_x = 0;
-        s.shot = false;
-        s.at = At::kShooting;
-        if (told_all(world)) {
-            return;
-        }
-        world.animate(*this);
-    }
-    void fall(World& world) {
-        start_falling();
-        world.animate(*this);
-        s.at = At::kFalling;
-    }
-
-    // A blow, in his own way; whatever else he is told he forgets.
-    bool struck(World& world) override {
-        switch (message) {
-            case message::kArrowBlow:
-            case message::kHeadButt:
-            case message::kBlast:
-                return told(world);
-            default:
-                message = 0;
-                return false;
-        }
-    }
-    void led_to_attack(World& world) override {
-        message = 0;
-        world.play(*this, anim::kShooterShoots);
-        speed_x = 0;
-        s.shot = false;
-        world.animate_on_ground(*this);
-        s.at = At::kLedShooting;
-    }
-    void led_to_stand(World& world) override {
-        speed_x = 0;
-        follow(world, anim::kShooterWalks, Led::kAnimated);
-        s.at = At::kLed;
-    }
-    void led_to_walk(World& world) override {
-        speed_x = px(3);
-        follow(world, anim::kShooterWalks, Led::kMoving);
-        s.at = At::kLed;
-    }
-
-    struct Saved {
-        At at = At::kStart;
-        bool shot = false;
-    } s;
-    LVR_SAVES(Enemy)
-};
-
-// An enemy that walks slowly back and forth and spits at a Viking ahead who is level with him. Olaf's shield, or
-// a Viking in his way, holds him up, and then he spits too.
-class Spitter : public Enemy {
-  public:
-    static const TileTypes& stops() {
-        static const TileTypes types = tile_types({tile::kGround, tile::kGround02, tile::kGround20}) | slopes();
-        return types;
-    }
-    Looks looks() const override {
-        switch (s.at) {
-            case At::kWalking:
-                return {stopped_by(stops()), touching_an_enemy()};
-            case At::kFalling:
-            case At::kHurt:
-                return {stopped_by(stops()), lands_on(ground())};
-            default:
-                return {};
-        }
-    }
-
-  protected:
-    void turn(World& world) override {
-        switch (s.at) {
-            case At::kStart:
-                appear(world, anim::kSpitterAppears);
-                if (is_falling()) {
-                    return fall(world);
-                }
-                return set_off(world);
-            case At::kWalking:
-                return when_walking(world);
-            case At::kHeldUp:
-                return when_held_up(world);
-            case At::kSpitting:
-            case At::kLedSpitting:
-                return when_spitting(world);
             case At::kFalling:
                 return when_falling(world);
             case At::kHurt:
@@ -717,49 +549,34 @@ class Spitter : public Enemy {
             turn_round(world);
         }
         turn_from_colleague(world);
-        if (told_all(world)) {
+        if (dies(world) || told_all(world)) {
             return;
         }
         stay_in_view(world);
-        if (!find_ahead_below(world, *this, floor())) {
-            if (!find_beside(world, *this, Side::kBelow, floor())) {
+        if (!way_on(world)) {
+            if (!grounded(world)) {
                 return fall(world);
             }
             turn_round(world);
         }
-        if (countdown == 0 && viking_ahead(world, 16)) {
-            return spit(world);
+        if (countdown == 0 && viking_ahead(world, kLevelWith)) {
+            return shoot(world);
         }
         return walk(world);
     }
     void when_held_up(World& world) {
-        if (told_all(world)) {
+        if (dies(world) || told_all(world)) {
             return;
         }
-        if (!find_beside(world, *this, Side::kBelow, floor())) {
+        if (!grounded(world)) {
             return fall(world);
         }
         if (countdown != 0) {
             return held_up(world);
         }
-        return spit(world);
+        return shoot(world);
     }
-    void when_spitting(World& world) {
-        if (animation_over()) {
-            if (s.at == At::kLedSpitting) {
-                return lead(world, 0, false);
-            }
-            countdown = kRestTicks;
-            return set_off(world);
-        }
-        if (sprite.packed_frame == kSpitFrame && !s.spat) {
-            s.spat = true;
-            world.spawn(*this, prehistoric_kind::kSpit, x + (facing_left() ? -12 : 12), y + 4);
-            sound(world, effect::kSpit);
-        }
-        return spitting(world);
-    }
-    void when_falling(World& world) {
+    virtual void when_falling(World& world) {
         if (landed_from_fall()) {
             return set_off(world);
         }
@@ -768,7 +585,186 @@ class Spitter : public Enemy {
         }
         world.animate(*this);
     }
-    void when_hurt(World& world) {
+
+    void set_off(World& world) {
+        world.play(*this, ways().walks);
+        speed_x = ways().pace;
+        if (ways().walk_ticks != 0) {
+            countdown = ways().walk_ticks;
+        }
+        walk(world);
+    }
+    void walk(World& world) {
+        if (in_his_way(world)) {
+            speed_x = 0;
+            countdown = kHeldUpTicks;
+            return held_up(world);
+        }
+        step(world);
+        shooter.at = At::kWalking;
+    }
+    void held_up(World& world) {
+        if (!in_his_way(world)) {
+            return set_off(world);
+        }
+        step(world);
+        shooter.at = At::kHeldUp;
+    }
+    void step(World& world) {
+        if (ways().kept_on_ground) {
+            return world.animate_on_ground(*this);
+        }
+        world.animate(*this);
+    }
+    // He stops and starts to shoot.
+    void shoot(World& world) {
+        world.play(*this, ways().shoots);
+        speed_x = 0;
+        shooter.fired = false;
+        shooter.at = At::kShooting;
+        if (told_all(world)) {
+            return;
+        }
+        world.animate(*this);
+    }
+    // True once, at `frame` of his shooting: he fires now.
+    bool fires_at(std::uint16_t frame) {
+        if (sprite.packed_frame != frame || shooter.fired) {
+            return false;
+        }
+        shooter.fired = true;
+        return true;
+    }
+    void fall(World& world) {
+        if (ways().falls.place != 0) {
+            world.play(*this, ways().falls);
+        }
+        start_falling();
+        world.animate(*this);
+        shooter.at = At::kFalling;
+    }
+
+    // Led by a scene's director: to shoot where he stands; to stand or to walk on, each kind in its own way (lead).
+    void led_to_attack(World& world) override {
+        message = 0;
+        world.play(*this, ways().shoots);
+        speed_x = 0;
+        shooter.fired = false;
+        world.animate_on_ground(*this);
+        shooter.at = At::kLedShooting;
+    }
+    void lead(World& world, std::int16_t speed, Led how) {
+        speed_x = speed;
+        follow(world, ways().walks, how);
+        shooter.at = At::kLed;
+    }
+
+    struct Saved {
+        At at = At::kStart;
+        bool fired = false;  // this shooting's shot is out
+    } shooter;
+    LVR_SAVES_AS(Enemy, shooter)
+};
+
+// A robot that walks back and forth and shoots at a Viking ahead who is level with it. A sword does nothing to it.
+class ShootingRobot : public WalkingShooter {
+  protected:
+    const Ways& ways() const override {
+        static constexpr Ways kWays{.appears = anim::kShooterAppears,
+                                    .walks = anim::kShooterWalks,
+                                    .shoots = anim::kShooterShoots,
+                                    .pace = px(3)};
+        return kWays;
+    }
+    void when_shooting(World& world) override {
+        if (animation_over()) {
+            if (shooter.at == At::kLedShooting) {
+                return lead(world, 0, Led::kAnimated);
+            }
+            countdown = 30;
+            return set_off(world);
+        }
+        if (fires_at(kShotFrame)) {
+            world.spawn(*this, factory_kind::kShot, x + (facing_left() ? -12 : 12), y - 8);
+            world.sound(*this, effect::kShot33);
+        }
+        if (told_all(world)) {
+            return;
+        }
+        if (shooter.at == At::kLedShooting) {
+            set_flag(entity_flag::kPutOnGround);
+        }
+        world.animate(*this);
+    }
+    void recovered(World& world) override { shoot(world); }
+
+  private:
+    static constexpr std::uint16_t kShotFrame = 6;
+
+    // A blow, in his own way; whatever else he is told he forgets.
+    bool struck(World& world) override {
+        switch (message) {
+            case message::kArrowBlow:
+            case message::kHeadButt:
+            case message::kBlast:
+                return told(world);
+            default:
+                message = 0;
+                return false;
+        }
+    }
+    void led_to_stand(World& world) override { lead(world, 0, Led::kAnimated); }
+    void led_to_walk(World& world) override { lead(world, px(3), Led::kMoving); }
+};
+
+// An enemy that walks slowly back and forth and spits at a Viking ahead who is level with him. A blow throws him
+// in his own way.
+class Spitter : public WalkingShooter {
+  public:
+    static const TileTypes& stops() {
+        static const TileTypes types = tile_types({tile::kGround, tile::kGround02, tile::kGround20}) | slopes();
+        return types;
+    }
+    Looks looks() const override {
+        switch (shooter.at) {
+            case At::kWalking:
+                return {stopped_by(stops()), touching_an_enemy()};
+            case At::kFalling:
+            case At::kHurt:
+                return {stopped_by(stops()), lands_on(ground())};
+            default:
+                return {};
+        }
+    }
+
+  protected:
+    const Ways& ways() const override {
+        static constexpr Ways kWays{.appears = anim::kSpitterAppears,
+                                    .walks = anim::kSpitterWalks,
+                                    .shoots = anim::kSpitterSpits,
+                                    .pace = px(1),
+                                    .kept_on_ground = false};
+        return kWays;
+    }
+    bool way_on(const World& world) const override { return find_ahead_below(world, *this, floor()).has_value(); }
+    bool grounded(const World& world) const override {
+        return find_beside(world, *this, Side::kBelow, floor()).has_value();
+    }
+    void when_shooting(World& world) override {
+        if (animation_over()) {
+            if (shooter.at == At::kLedShooting) {
+                return lead(world, 0, Led::kStill);
+            }
+            countdown = kRestTicks;
+            return set_off(world);
+        }
+        if (fires_at(kSpitFrame)) {
+            world.spawn(*this, prehistoric_kind::kSpit, x + (facing_left() ? -12 : 12), y + 4);
+            world.sound(*this, effect::kSpit);
+        }
+        return spitting(world);
+    }
+    void when_hurt(World& world) override {
         if (saw.wall) {
             speed_x = 0;
         }
@@ -787,47 +783,12 @@ class Spitter : public Enemy {
     void recovered(World& /*world*/) override {}
 
   private:
-    enum class At : std::uint8_t { kStart, kWalking, kHeldUp, kSpitting, kFalling, kHurt, kLed, kLedSpitting };
     static constexpr std::uint16_t kSpitFrame = 7;
     static constexpr std::uint16_t kRestTicks = 15;
-    static constexpr std::uint16_t kHeldUpTicks = 4;
 
     static const TileTypes& floor() {
         static const TileTypes types = tile_types({tile::kGround, tile::kGround02, tile::kLadderTop, tile::kGround20});
         return types;
-    }
-    void sound(World& world, std::uint8_t effect) const { world.sound(*this, effect); }
-
-    void set_off(World& world) {
-        speed_x = px(1);
-        world.play(*this, anim::kSpitterWalks);
-        walk(world);
-    }
-
-    void walk(World& world) {
-        if (in_his_way(world)) {
-            speed_x = 0;
-            countdown = kHeldUpTicks;
-            return held_up(world);
-        }
-        world.animate(*this);
-        s.at = At::kWalking;
-    }
-
-    void held_up(World& world) {
-        if (!in_his_way(world)) {
-            return set_off(world);
-        }
-        world.animate(*this);
-        s.at = At::kHeldUp;
-    }
-
-    void spit(World& world) {
-        world.play(*this, anim::kSpitterSpits);
-        speed_x = 0;
-        s.spat = false;
-        s.at = At::kSpitting;
-        spitting(world);
     }
 
     void spitting(World& world) {
@@ -837,27 +798,21 @@ class Spitter : public Enemy {
         world.animate(*this);
     }
 
-    void fall(World& world) {
-        start_falling();
-        world.animate(*this);
-        s.at = At::kFalling;
-    }
-
     void being_hurt(World& world) {
         const Entity* olaf = world.at(slot::kOlaf);
         const bool olaf_faces_left = olaf != nullptr && olaf->facing_left();
-        if (find_beside(world, *this, Side::kAhead, shield()) && facing_left() != olaf_faces_left && speed_x == px(3)) {
+        if (find_beside(world, *this, Side::kAhead, shield()) && facing_left() != olaf_faces_left &&
+            speed_x == kThrownForward) {
             speed_x = 0;
         }
         if (find_beside(world, *this, Side::kBehind, shield()) && facing_left() == olaf_faces_left &&
-            speed_x == px(-4)) {
+            speed_x == kThrownBack) {
             speed_x = 0;
         }
         world.animate(*this);
-        s.at = At::kHurt;
+        shooter.at = At::kHurt;
     }
 
-    // What he is told. True if his turn ended (or he is gone).
     // A blow, in his own way; whatever else he is told he forgets.
     bool struck(World& world) override {
         switch (message) {
@@ -865,7 +820,7 @@ class Spitter : public Enemy {
             case message::kArrowBlow:
             case message::kHeadButt:
             case message::kBlast: {
-                sound(world, effect::kEnemyHurt);
+                world.sound(*this, effect::kEnemyHurt);
                 const bool from_the_right = blow_from_the_right();
                 if (!survives_blow(*this)) {
                     leave_remains(world);
@@ -875,7 +830,7 @@ class Spitter : public Enemy {
                 if (from_behind) {
                     s.turns_after = true;
                 }
-                speed_x = from_behind ? px(3) : px(-4);
+                speed_x = from_behind ? kThrownForward : kThrownBack;
                 world.play(*this, anim::kSpitterIsHurt);
                 being_hurt(world);
                 return true;
@@ -889,102 +844,35 @@ class Spitter : public Enemy {
         message = 0;
         world.play(*this, anim::kSpitterSpits);
         speed_x = 0;
-        s.spat = false;
-        s.at = At::kLedSpitting;
+        shooter.fired = false;
+        shooter.at = At::kLedShooting;
         spitting(world);
     }
-    void led_to_stand(World& world) override { lead(world, 0, false); }
-    void led_to_walk(World& world) override { lead(world, px(2), true); }
-
-    void lead(World& world, std::int16_t speed, bool moving) {
-        speed_x = speed;
-        follow(world, anim::kSpitterWalks, moving ? Led::kMoving : Led::kStill);
-        s.at = At::kLed;
-    }
+    void led_to_stand(World& world) override { lead(world, 0, Led::kStill); }
+    void led_to_walk(World& world) override { lead(world, px(2), Led::kMoving); }
 
     struct Saved {
-        At at = At::kStart;
-        bool spat = false;
         bool turns_after = false;
     } s;
-    LVR_SAVES(Enemy)
+    LVR_SAVES(WalkingShooter)
 };
 
-// An enemy that walks back and forth and throws something at a Viking ahead who is level with him. Olaf's
-// shield, or a Viking in his way, holds him up, and then he throws too. Spikes under him kill him.
-// (The same pattern as the prehistoric world's spitter and the factory's shooting robot.)
-class Thrower : public Enemy {
-  public:
-    Looks looks() const override {
-        switch (s.at) {
-            case At::kWalking:
-                return {stopped_by(walls()), touching_an_enemy()};
-            case At::kFalling:
-                return {stopped_by(walls()), lands_on(ground())};
-            default:
-                return {};
-        }
-    }
-
+// An enemy that walks back and forth and throws something at a Viking ahead who is level with him. Spikes under
+// him kill him.
+class Thrower : public WalkingShooter {
   protected:
-    void turn(World& world) override {
-        switch (s.at) {
-            case At::kStart:
-                appear(world, anim::kThrowerAppears);
-                if (is_falling()) {
-                    return fall(world);
-                }
-                return set_off(world);
-            case At::kWalking:
-                return when_walking(world);
-            case At::kHeldUp:
-                return when_held_up(world);
-            case At::kThrowing:
-            case At::kLedThrowing:
-                return when_throwing(world);
-            case At::kFalling:
-                return when_falling(world);
-            case At::kLed:
-                if (told_all(world)) {
-                    return;
-                }
-                return led_on(world);
-        }
+    const Ways& ways() const override {
+        static constexpr Ways kWays{.appears = anim::kThrowerAppears,
+                                    .walks = anim::kThrowerWalks,
+                                    .shoots = anim::kThrowerThrows,
+                                    .falls = anim::kThrowerFalls,
+                                    .pace = px(4),
+                                    .walk_ticks = 15};
+        return kWays;
     }
-    void when_walking(World& world) {
-        if (saw.wall) {
-            turn_round(world);
-        }
-        turn_from_colleague(world);
-        if (dies_on_spikes(world) || (told_all(world))) {
-            return;
-        }
-        stay_in_view(world);
-        if (!can_walk_on(world, *this)) {
-            if (!on_ground(world)) {
-                return fall(world);
-            }
-            turn_round(world);
-        }
-        if (countdown == 0 && viking_ahead(world, 16)) {
-            return throw_it(world);
-        }
-        return walk(world);
-    }
-    void when_held_up(World& world) {
-        if (dies_on_spikes(world) || (told_all(world))) {
-            return;
-        }
-        if (!on_ground(world)) {
-            return fall(world);
-        }
-        if (countdown != 0) {
-            return held_up(world);
-        }
-        return throw_it(world);
-    }
-    void when_throwing(World& world) {
-        if (s.at == At::kLedThrowing) {
+    bool dies(World& world) override { return dies_on_spikes(world); }
+    void when_shooting(World& world) override {
+        if (shooter.at == At::kLedShooting) {
             if (told_all(world)) {
                 return;
             }
@@ -992,23 +880,22 @@ class Thrower : public Enemy {
             return;
         }
         if (animation_over()) {
-            if (s.at == At::kLedThrowing) {
-                return lead(world, 0, false);
+            if (shooter.at == At::kLedShooting) {
+                return lead(world, 0, Led::kStill);
             }
             return set_off(world);
         }
-        if (sprite.packed_frame == kThrowFrame && !s.thrown) {
-            s.thrown = true;
+        if (fires_at(kThrowFrame)) {
             world.spawn(*this, wacky_kind::kThrown, x + (facing_left() ? -10 : 10), y - 6);
         }
-        if (s.at == At::kLedThrowing) {
+        if (shooter.at == At::kLedShooting) {
             set_flag(entity_flag::kPutOnGround);
         } else if (told_all(world)) {
             return;
         }
         world.animate(*this);
     }
-    void when_falling(World& world) {
+    void when_falling(World& world) override {
         if (saw.wall) {
             turn_round(world);
         }
@@ -1021,73 +908,13 @@ class Thrower : public Enemy {
         }
         world.animate(*this);
     }
-    void recovered(World& world) override { throw_it(world); }
+    void recovered(World& world) override { shoot(world); }
 
   private:
-    enum class At : std::uint8_t { kStart, kWalking, kHeldUp, kThrowing, kFalling, kLed, kLedThrowing };
     static constexpr std::uint16_t kThrowFrame = 10;
 
-    void set_off(World& world) {
-        world.play(*this, anim::kThrowerWalks);
-        speed_x = px(4);
-        countdown = 15;
-        walk(world);
-    }
-    void walk(World& world) {
-        if (in_his_way(world)) {
-            speed_x = 0;
-            countdown = 4;
-            return held_up(world);
-        }
-        world.animate_on_ground(*this);
-        s.at = At::kWalking;
-    }
-    void held_up(World& world) {
-        if (!in_his_way(world)) {
-            return set_off(world);
-        }
-        world.animate_on_ground(*this);
-        s.at = At::kHeldUp;
-    }
-    void throw_it(World& world) {
-        s.thrown = false;
-        speed_x = 0;
-        world.play(*this, anim::kThrowerThrows);
-        s.at = At::kThrowing;
-        if (told_all(world)) {
-            return;
-        }
-        world.animate(*this);
-    }
-    void fall(World& world) {
-        world.play(*this, anim::kThrowerFalls);
-        start_falling();
-        world.animate(*this);
-        s.at = At::kFalling;
-    }
-
-    void led_to_attack(World& world) override {
-        message = 0;
-        world.play(*this, anim::kThrowerThrows);
-        speed_x = 0;
-        s.thrown = false;
-        world.animate_on_ground(*this);
-        s.at = At::kLedThrowing;
-    }
-    void led_to_stand(World& world) override { lead(world, 0, false); }
-    void led_to_walk(World& world) override { lead(world, px(3), true); }
-
-    void lead(World& world, std::int16_t speed, bool moving) {
-        speed_x = speed;
-        follow(world, anim::kThrowerWalks, moving ? Led::kMoving : Led::kStill);
-        s.at = At::kLed;
-    }
-
-    struct Saved {
-        At at = At::kStart;
-        bool thrown = false;
-    } s;
-    LVR_SAVES(Enemy)
+    void led_to_stand(World& world) override { lead(world, 0, Led::kStill); }
+    void led_to_walk(World& world) override { lead(world, px(3), Led::kMoving); }
 };
 
 // A robot that flies back and forth, bobbing up and down, and drops a bomb every eight ticks.

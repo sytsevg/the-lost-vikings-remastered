@@ -119,7 +119,7 @@ def members_of(text, open_brace, close):
 
 
 # A kind others are derived from names its member otherwise, so that a derived kind's own `s` doesn't hide it.
-BASE_MEMBER = {'Enemy': 'enemy', 'StraightShot': 'shot', 'WallThatGoes': 'wall'}
+BASE_MEMBER = {'Enemy': 'enemy', 'StraightShot': 'shot', 'WallThatGoes': 'wall', 'WalkingShooter': 'shooter'}
 
 
 def renamed(text, names, member):
