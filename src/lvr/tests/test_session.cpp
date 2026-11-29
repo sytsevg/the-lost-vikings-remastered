@@ -1154,6 +1154,27 @@ TEST_CASE(
     CHECK(under(last));
 }
 
+TEST_CASE("real data: rising from black while a text waits for its key: no picture of before it, undarkened",
+          "[real-data]") {
+    needs_game_files();
+    auto opened = Session::open(LVR_ORIGINAL_DIR, 0, {}, Rules::kRemaster);
+    REQUIRE(opened);
+    Session& session = **opened;
+    for (int step = 0; step < 200 && !session.waiting_for_key(); ++step) {
+        (void)session.step(0);
+    }
+    REQUIRE(session.waiting_for_key());  // (the level's opening lines: a step shows one picture, for three refreshes)
+    session.fade_in(kFadeInRefreshes);   // (one joining a game online, come to where the others are)
+    const std::vector<Screen> rising = session.step(0);
+    REQUIRE(rising.size() == 3);
+    CHECK(std::ranges::all_of(rising, [](const Screen& picture) { return picture.bright == 0; }));
+    // Risen, the picture before is shown again as ever.
+    for (int step = 0; step < kFadeInRefreshes; ++step) {
+        (void)session.step(0);
+    }
+    CHECK(std::ranges::all_of(session.step(0), [](const Screen& picture) { return picture.bright == 1; }));
+}
+
 TEST_CASE("real data: Remaster rules: the menu's QUIT GAME isn't held up by a text waiting for its key",
           "[real-data]") {
     needs_game_files();

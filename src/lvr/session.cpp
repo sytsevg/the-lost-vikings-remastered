@@ -1004,6 +1004,7 @@ std::vector<Screen> Session::run(const StepInput& input, std::optional<std::uint
     cues.clear();
     moving_ = true;
     const auto began = std::chrono::steady_clock::now();
+    const bool rising = fade_in_left_ > 0;  // (a game online, coming in: fade_in)
     const int refreshes = play_.step(input, [&] { frames.push_back({.screen = picture(), .cues = take_cues()}); });
     moving_ = false;
     if (play_.scene_loaded) {  // (said as it is shown: never in a step run again unseen, run_again)
@@ -1058,8 +1059,11 @@ std::vector<Screen> Session::run(const StepInput& input, std::optional<std::uint
     } else {
         scrolled_.reset();
     }
-    if (last_.has_value()) {
-        Screen before = *last_;
+    // (A game coming in from black has no picture before: the last one made is of the scene's start or of the state
+    // taken, not darkened, and would flash. The step's own first picture stands in.)
+    const bool own = rising && first < frames.size();
+    if (last_.has_value() || own) {
+        Screen before = own ? frames[first].screen : *last_;
         before.motion.phase = -1;  // shown again: as it was at the end of its tick, not moved back into it
         for (std::size_t padded = frames.size() - first; padded < wanted; ++padded) {
             sound_of_refresh(std::exchange(early, {}));
