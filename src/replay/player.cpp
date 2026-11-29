@@ -69,34 +69,14 @@ Refresh LvrPlayer::picture() {
 // What the world reported to the sound side since the last time.
 std::vector<Sound> LvrPlayer::take_sounds() {
     std::vector<Sound> sounds;
+    // (A golden's kinds are the engine's, one for one: the same numbers, which a refresh's hash is made of.)
+    static_assert(static_cast<int>(Sound::Kind::kEffect) == static_cast<int>(SoundCue::Kind::kEffect) &&
+                  static_cast<int>(Sound::Kind::kMusicAction) == static_cast<int>(SoundCue::Kind::kMusicAction) &&
+                  static_cast<int>(Sound::Kind::kStopAll) == static_cast<int>(SoundCue::Kind::kStopAll) &&
+                  static_cast<int>(Sound::Kind::kMusicOn) == static_cast<int>(SoundCue::Kind::kMusicOn));
+    sounds.reserve(play_.world.cues.size());
     for (const SoundCue& cue : play_.world.cues) {
-        Sound::Kind kind = Sound::Kind::kEffect;
-        switch (cue.kind) {
-            case SoundCue::Kind::kEffect:
-                break;
-            case SoundCue::Kind::kStopEffect:
-                kind = Sound::Kind::kStopEffect;
-                break;
-            case SoundCue::Kind::kMusicAction:
-                kind = Sound::Kind::kMusicAction;
-                break;
-            case SoundCue::Kind::kRestartMusic:
-                kind = Sound::Kind::kRestartMusic;
-                break;
-            case SoundCue::Kind::kFadeMusic:
-                kind = Sound::Kind::kFadeMusic;
-                break;
-            case SoundCue::Kind::kStopAll:
-                kind = Sound::Kind::kStopAll;
-                break;
-            case SoundCue::Kind::kEffectsOn:
-                kind = Sound::Kind::kEffectsOn;
-                break;
-            case SoundCue::Kind::kMusicOn:
-                kind = Sound::Kind::kMusicOn;
-                break;
-        }
-        sounds.push_back(Sound{.kind = kind, .value = cue.value, .tune = cue.tune});
+        sounds.push_back(Sound{.kind = static_cast<Sound::Kind>(cue.kind), .value = cue.value, .tune = cue.tune});
     }
     play_.world.cues.clear();
     return sounds;

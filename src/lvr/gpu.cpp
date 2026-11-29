@@ -208,26 +208,35 @@ struct GpuRenderer::State {
     SDL_GPUTransferBuffer* download = nullptr;
     // Showing a kept picture: its colours looked up, onto the window or (for a test) a target read back.
     SDL_Window* window = nullptr;
-    SDL_GPUGraphicsPipeline* show_pipeline = nullptr;      // onto the window
-    SDL_GPUGraphicsPipeline* show_pipeline_own = nullptr;  // onto `shown_target`
+    // What a kept picture and what is laid over it are shown with: the same vertex shader, each a fragment shader
+    // of its own, onto the window's format and onto our own (`shown_target`, for a test).
+    enum class Shown : std::uint8_t {
+        kPicture,  // its colours looked up
+        kOver,     // a picture laid over what is shown (the minimap): blended by its alpha
+        kMark,     // the mark of time running backwards: two triangles, flashing
+        kGauge,    // the rewind's bar
+        kPanel,    // a picture laid over the screen (the menu, set_overlay)
+        kXbr,      // the xbr look's last pass
+        kHyllian,  // the crt look's
+    };
+    static constexpr std::size_t kShown = 7;
+    struct ShownWith {
+        SDL_GPUGraphicsPipeline* onto_window = nullptr;
+        SDL_GPUGraphicsPipeline* onto_own = nullptr;
+    };
+    std::array<ShownWith, kShown> shown_with{};
+    SDL_GPUGraphicsPipeline* shows(Shown what, bool own) const {
+        const ShownWith& with = shown_with.at(static_cast<std::size_t>(what));
+        return own ? with.onto_own : with.onto_window;
+    }
     SDL_GPUTexture* palette_texture = nullptr;
-    // A picture laid over what is shown (the minimap): blended by its alpha.
-    SDL_GPUGraphicsPipeline* over_pipeline = nullptr;
-    SDL_GPUGraphicsPipeline* over_pipeline_own = nullptr;
+    // The picture laid over what is shown (the minimap).
     SDL_GPUTexture* over_texture = nullptr;
     SDL_GPUTransferBuffer* over_upload = nullptr;
     int over_width = 0;
     int over_height = 0;
-    // The mark of time running backwards: two triangles, flashing.
-    SDL_GPUGraphicsPipeline* mark_pipeline = nullptr;
-    SDL_GPUGraphicsPipeline* mark_pipeline_own = nullptr;
-    // The rewind's bar.
-    SDL_GPUGraphicsPipeline* gauge_pipeline = nullptr;
-    SDL_GPUGraphicsPipeline* gauge_pipeline_own = nullptr;
     // A picture laid over the screen (the menu, set_overlay): its pixels, whether the texture has them yet, and the
     // texture.
-    SDL_GPUGraphicsPipeline* panel_pipeline = nullptr;
-    SDL_GPUGraphicsPipeline* panel_pipeline_own = nullptr;
     std::vector<std::uint8_t> overlay;
     bool mailbox = false;  // pictures shown without waiting for the refresh (the newest taken at each)
     bool overlay_sent = false;
@@ -237,10 +246,6 @@ struct GpuRenderer::State {
     // The screen's look (Look): what is shown is drawn into `crt_source` (the target's size), and from there onto
     // the target as the tube would show it.
     Look look = Look::kNone;
-    SDL_GPUGraphicsPipeline* xbr_pipeline = nullptr;  // the xbr look's last pass
-    SDL_GPUGraphicsPipeline* xbr_pipeline_own = nullptr;
-    SDL_GPUGraphicsPipeline* hyllian_pipeline = nullptr;  // the crt look's
-    SDL_GPUGraphicsPipeline* hyllian_pipeline_own = nullptr;
     SDL_GPUTexture* crt_source = nullptr;
     int crt_width = 0;
     int crt_height = 0;
@@ -341,25 +346,15 @@ struct GpuRenderer::State {
             SDL_ReleaseGPUTransferBuffer(device, palette_upload);
             SDL_ReleaseGPUTransferBuffer(device, over_upload);
             SDL_ReleaseGPUTexture(device, over_texture);
-            SDL_ReleaseGPUGraphicsPipeline(device, over_pipeline_own);
-            SDL_ReleaseGPUGraphicsPipeline(device, mark_pipeline_own);
-            SDL_ReleaseGPUGraphicsPipeline(device, mark_pipeline);
-            SDL_ReleaseGPUGraphicsPipeline(device, gauge_pipeline_own);
-            SDL_ReleaseGPUGraphicsPipeline(device, gauge_pipeline);
-            SDL_ReleaseGPUGraphicsPipeline(device, panel_pipeline_own);
-            SDL_ReleaseGPUGraphicsPipeline(device, panel_pipeline);
+            for (const ShownWith& with : shown_with) {
+                SDL_ReleaseGPUGraphicsPipeline(device, with.onto_own);
+                SDL_ReleaseGPUGraphicsPipeline(device, with.onto_window);
+            }
             SDL_ReleaseGPUTransferBuffer(device, overlay_upload);
             SDL_ReleaseGPUTexture(device, overlay_texture);
-            SDL_ReleaseGPUGraphicsPipeline(device, xbr_pipeline_own);
-            SDL_ReleaseGPUGraphicsPipeline(device, xbr_pipeline);
-            SDL_ReleaseGPUGraphicsPipeline(device, hyllian_pipeline_own);
-            SDL_ReleaseGPUGraphicsPipeline(device, hyllian_pipeline);
             SDL_ReleaseGPUTexture(device, crt_source);
-            SDL_ReleaseGPUGraphicsPipeline(device, over_pipeline);
             SDL_ReleaseGPUTexture(device, palette_texture);
             SDL_ReleaseGPUTexture(device, ground_texture);
-            SDL_ReleaseGPUGraphicsPipeline(device, show_pipeline_own);
-            SDL_ReleaseGPUGraphicsPipeline(device, show_pipeline);
             if (window != nullptr) {
                 SDL_ReleaseWindowFromGPUDevice(device, window);
             }
@@ -399,6 +394,12 @@ struct GpuRenderer::State {
     // A kept picture shown onto a target of `width` x `height` of our own, read back.
     std::expected<std::vector<std::uint8_t>, std::string> read_back(const Screen& screen, int width, int height,
                                                                     const Minimap* minimap, float between, int whole);
+    // `pixels` (`rows` rows of `width`, a pixel's bytes as the texture has them) into `buffer`, and from there onto
+    // the texture's rows from `top`. A buffer or a texture that nothing else of this frame reads may be cycled.
+    // False if the buffer can't be written to.
+    bool upload(SDL_GPUCommandBuffer* commands, SDL_GPUTransferBuffer* buffer, SDL_GPUTexture* onto,
+                std::span<const std::uint8_t> pixels, int width, int top, int rows, bool cycle_buffer,
+                bool cycle_texture);
     bool upload_over(SDL_GPUCommandBuffer* commands, const Minimap& minimap);
     std::expected<Page*, std::string> free_page();
     std::expected<Page*, std::string> set_up_page(const SceneGraphics& graphics, const SharedGraphics& common);
@@ -489,27 +490,9 @@ std::expected<void, std::string> GpuRenderer::State::set_up() {
         return sdl_error("the textures");
     }
 
-    // Showing: the same two shaders onto the window's format and onto our own.
+    // Showing: the same vertex shader and each fragment shader, onto the window's format and onto our own.
     SDL_GPUShader* show_vertex = shader(kShowVertexShader, sizeof(kShowVertexShader), SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
-    SDL_GPUShader* show_fragment =
-        shader(kShowFragmentShader, sizeof(kShowFragmentShader), SDL_GPU_SHADERSTAGE_FRAGMENT, 5, 1);
-    if (show_vertex == nullptr || show_fragment == nullptr) {
-        return sdl_error("the shaders");
-    }
-    SDL_GPUShader* over_fragment =
-        shader(kOverFragmentShader, sizeof(kOverFragmentShader), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
-    SDL_GPUShader* mark_fragment =
-        shader(kMarkFragmentShader, sizeof(kMarkFragmentShader), SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    SDL_GPUShader* gauge_fragment =
-        shader(kGaugeFragmentShader, sizeof(kGaugeFragmentShader), SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1);
-    SDL_GPUShader* panel_fragment =
-        shader(kPanelFragmentShader, sizeof(kPanelFragmentShader), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0);
-    SDL_GPUShader* xbr_fragment =
-        shader(kXbrFragmentShader, sizeof(kXbrFragmentShader), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
-    SDL_GPUShader* hyllian_fragment =
-        shader(kHyllianFragmentShader, sizeof(kHyllianFragmentShader), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
-    if (over_fragment == nullptr || mark_fragment == nullptr || gauge_fragment == nullptr || xbr_fragment == nullptr ||
-        panel_fragment == nullptr || hyllian_fragment == nullptr) {
+    if (show_vertex == nullptr) {
         return sdl_error("the shaders");
     }
     const auto show_onto = [this, show_vertex](SDL_GPUTextureFormat format, SDL_GPUShader* fragment, bool blended) {
@@ -535,36 +518,42 @@ std::expected<void, std::string> GpuRenderer::State::set_up() {
         made.target_info.num_color_targets = 1;
         return SDL_CreateGPUGraphicsPipeline(device, &made);
     };
-    show_pipeline_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, show_fragment, false);
-    over_pipeline_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, over_fragment, true);
-    mark_pipeline_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, mark_fragment, true);
-    gauge_pipeline_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, gauge_fragment, true);
-    panel_pipeline_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, panel_fragment, true);
-    xbr_pipeline_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, xbr_fragment, false);
-    hyllian_pipeline_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, hyllian_fragment, false);
-    if (window != nullptr) {
-        show_pipeline = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), show_fragment, false);
-        over_pipeline = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), over_fragment, true);
-        mark_pipeline = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), mark_fragment, true);
-        gauge_pipeline = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), gauge_fragment, true);
-        panel_pipeline = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), panel_fragment, true);
-        xbr_pipeline = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), xbr_fragment, false);
-        hyllian_pipeline = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), hyllian_fragment, false);
+    struct Fragment {
+        std::span<const std::uint32_t> code;
+        std::uint32_t samplers;
+        std::uint32_t uniforms;
+        bool blended;
+    };
+    const std::array<Fragment, kShown> fragments{{{kShowFragmentShader, 5, 1, false},  // (in Shown's order)
+                                                  {kOverFragmentShader, 1, 1, true},
+                                                  {kMarkFragmentShader, 0, 1, true},
+                                                  {kGaugeFragmentShader, 0, 1, true},
+                                                  {kPanelFragmentShader, 1, 0, true},
+                                                  {kXbrFragmentShader, 1, 1, false},
+                                                  {kHyllianFragmentShader, 1, 1, false}}};
+    bool shaders = true;
+    bool pipelines = true;
+    for (std::size_t i = 0; i < kShown; ++i) {
+        const Fragment& each = fragments.at(i);
+        SDL_GPUShader* shown = shader(each.code.data(), each.code.size_bytes(), SDL_GPU_SHADERSTAGE_FRAGMENT,
+                                      each.samplers, each.uniforms);
+        if (shown == nullptr) {
+            shaders = false;
+            continue;
+        }
+        ShownWith& with = shown_with.at(i);
+        with.onto_own = show_onto(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, shown, each.blended);
+        if (window != nullptr) {
+            with.onto_window = show_onto(SDL_GetGPUSwapchainTextureFormat(device, window), shown, each.blended);
+        }
+        SDL_ReleaseGPUShader(device, shown);
+        pipelines = pipelines && with.onto_own != nullptr && (window == nullptr || with.onto_window != nullptr);
     }
     SDL_ReleaseGPUShader(device, show_vertex);
-    SDL_ReleaseGPUShader(device, show_fragment);
-    SDL_ReleaseGPUShader(device, over_fragment);
-    SDL_ReleaseGPUShader(device, mark_fragment);
-    SDL_ReleaseGPUShader(device, gauge_fragment);
-    SDL_ReleaseGPUShader(device, panel_fragment);
-    SDL_ReleaseGPUShader(device, xbr_fragment);
-    SDL_ReleaseGPUShader(device, hyllian_fragment);
-    if (show_pipeline_own == nullptr || over_pipeline_own == nullptr || mark_pipeline_own == nullptr ||
-        gauge_pipeline_own == nullptr || xbr_pipeline_own == nullptr || panel_pipeline_own == nullptr ||
-        hyllian_pipeline_own == nullptr ||
-        (window != nullptr && (show_pipeline == nullptr || over_pipeline == nullptr || mark_pipeline == nullptr ||
-                               gauge_pipeline == nullptr || xbr_pipeline == nullptr || panel_pipeline == nullptr ||
-                               hyllian_pipeline == nullptr))) {
+    if (!shaders) {
+        return sdl_error("the shaders");
+    }
+    if (!pipelines) {
         return sdl_error("the pipeline that shows");
     }
     return {};
@@ -1036,6 +1025,33 @@ std::expected<std::unique_ptr<GpuRenderer>, std::string> GpuRenderer::open_for(S
     return std::unique_ptr<GpuRenderer>{new GpuRenderer{std::move(state)}};
 }
 
+bool GpuRenderer::State::upload(SDL_GPUCommandBuffer* commands, SDL_GPUTransferBuffer* buffer, SDL_GPUTexture* onto,
+                                std::span<const std::uint8_t> pixels, int width, int top, int rows, bool cycle_buffer,
+                                bool cycle_texture) {
+    void* mapped =
+        buffer != nullptr && onto != nullptr ? SDL_MapGPUTransferBuffer(device, buffer, cycle_buffer) : nullptr;
+    if (mapped == nullptr) {
+        return false;
+    }
+    std::memcpy(mapped, pixels.data(), pixels.size());
+    SDL_UnmapGPUTransferBuffer(device, buffer);
+    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+    const SDL_GPUTextureTransferInfo from{
+        .transfer_buffer = buffer, .offset = 0, .pixels_per_row = static_cast<Uint32>(width), .rows_per_layer = 0};
+    const SDL_GPUTextureRegion to{.texture = onto,
+                                  .mip_level = 0,
+                                  .layer = 0,
+                                  .x = 0,
+                                  .y = static_cast<Uint32>(top),
+                                  .z = 0,
+                                  .w = static_cast<Uint32>(width),
+                                  .h = static_cast<Uint32>(rows),
+                                  .d = 1};
+    SDL_UploadToGPUTexture(copy, &from, &to, cycle_texture);
+    SDL_EndGPUCopyPass(copy);
+    return true;
+}
+
 // The view's picture as quads on a page of the atlas, what the page has new sent to the card with `commands`.
 std::expected<GpuRenderer::State::Picture, std::string> GpuRenderer::State::make(SDL_GPUCommandBuffer* commands,
                                                                                  const View& view,
@@ -1066,26 +1082,10 @@ std::expected<GpuRenderer::State::Picture, std::string> GpuRenderer::State::make
     picture.page = page;
     if (const auto [top, bottom] = on->atlas.take_changed(); top < bottom) {
         const std::size_t bytes = static_cast<std::size_t>(bottom - top) * kAtlasSize;
-        void* mapped = SDL_MapGPUTransferBuffer(device, atlas_upload, true);
-        if (mapped == nullptr) {
+        if (!upload(commands, atlas_upload, on->texture, {on->atlas.at(0, top), bytes}, kAtlasSize, top, bottom - top,
+                    true, false)) {
             return sdl_error("the atlas");
         }
-        std::memcpy(mapped, on->atlas.at(0, top), bytes);
-        SDL_UnmapGPUTransferBuffer(device, atlas_upload);
-        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
-        const SDL_GPUTextureTransferInfo from{
-            .transfer_buffer = atlas_upload, .offset = 0, .pixels_per_row = kAtlasSize, .rows_per_layer = 0};
-        const SDL_GPUTextureRegion to{.texture = on->texture,
-                                      .mip_level = 0,
-                                      .layer = 0,
-                                      .x = 0,
-                                      .y = static_cast<Uint32>(top),
-                                      .z = 0,
-                                      .w = kAtlasSize,
-                                      .h = static_cast<Uint32>(bottom - top),
-                                      .d = 1};
-        SDL_UploadToGPUTexture(copy, &from, &to, false);
-        SDL_EndGPUCopyPass(copy);
         ++since.uploads;
         since.uploaded_bytes += bytes;
     }
@@ -1213,29 +1213,8 @@ bool GpuRenderer::State::upload_over(SDL_GPUCommandBuffer* commands, const Minim
         over_width = over_texture != nullptr && over_upload != nullptr ? minimap.width : 0;
         over_height = over_width != 0 ? minimap.height : 0;
     }
-    void* mapped = over_width != 0 ? SDL_MapGPUTransferBuffer(device, over_upload, true) : nullptr;
-    if (mapped == nullptr) {
-        return false;
-    }
-    std::memcpy(mapped, minimap.pixels.data(), bytes);
-    SDL_UnmapGPUTransferBuffer(device, over_upload);
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
-    const SDL_GPUTextureTransferInfo from{.transfer_buffer = over_upload,
-                                          .offset = 0,
-                                          .pixels_per_row = static_cast<Uint32>(minimap.width),
-                                          .rows_per_layer = 0};
-    const SDL_GPUTextureRegion to{.texture = over_texture,
-                                  .mip_level = 0,
-                                  .layer = 0,
-                                  .x = 0,
-                                  .y = 0,
-                                  .z = 0,
-                                  .w = static_cast<Uint32>(minimap.width),
-                                  .h = static_cast<Uint32>(minimap.height),
-                                  .d = 1};
-    SDL_UploadToGPUTexture(copy, &from, &to, true);
-    SDL_EndGPUCopyPass(copy);
-    return true;
+    return over_width != 0 &&
+           upload(commands, over_upload, over_texture, minimap.pixels, minimap.width, 0, minimap.height, true, true);
 }
 
 // The overlay's pixels into its texture (made the first time), if it doesn't have them yet. False if that failed.
@@ -1254,28 +1233,9 @@ bool GpuRenderer::State::upload_overlay(SDL_GPUCommandBuffer* commands) {
             .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = static_cast<Uint32>(kBytes), .props = 0};
         overlay_upload = SDL_CreateGPUTransferBuffer(device, &made);
     }
-    void* mapped = overlay_texture != nullptr && overlay_upload != nullptr
-                       ? SDL_MapGPUTransferBuffer(device, overlay_upload, true)
-                       : nullptr;
-    if (mapped == nullptr) {
+    if (!upload(commands, overlay_upload, overlay_texture, overlay, kScreenWidth, 0, kScreenHeight, true, true)) {
         return false;
     }
-    std::memcpy(mapped, overlay.data(), kBytes);
-    SDL_UnmapGPUTransferBuffer(device, overlay_upload);
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
-    const SDL_GPUTextureTransferInfo from{
-        .transfer_buffer = overlay_upload, .offset = 0, .pixels_per_row = kScreenWidth, .rows_per_layer = 0};
-    const SDL_GPUTextureRegion to{.texture = overlay_texture,
-                                  .mip_level = 0,
-                                  .layer = 0,
-                                  .x = 0,
-                                  .y = 0,
-                                  .z = 0,
-                                  .w = kScreenWidth,
-                                  .h = kScreenHeight,
-                                  .d = 1};
-    SDL_UploadToGPUTexture(copy, &from, &to, true);
-    SDL_EndGPUCopyPass(copy);
     overlay_sent = true;
     return true;
 }
@@ -1300,31 +1260,13 @@ bool GpuRenderer::State::upload_ground(SDL_GPUCommandBuffer* commands, const Gro
     }
     const SDL_GPUTransferBufferCreateInfo made{
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = static_cast<Uint32>(bytes), .props = 0};
-    SDL_GPUTransferBuffer* upload = SDL_CreateGPUTransferBuffer(device, &made);
-    void* mapped = upload != nullptr ? SDL_MapGPUTransferBuffer(device, upload, false) : nullptr;
-    if (mapped == nullptr) {
-        SDL_ReleaseGPUTransferBuffer(device, upload);
+    SDL_GPUTransferBuffer* buffer = SDL_CreateGPUTransferBuffer(device, &made);
+    const bool sent =
+        upload(commands, buffer, ground_texture, ground.solid, ground.width, 0, ground.height, false, false);
+    SDL_ReleaseGPUTransferBuffer(device, buffer);
+    if (!sent) {
         return false;
     }
-    std::memcpy(mapped, ground.solid.data(), bytes);
-    SDL_UnmapGPUTransferBuffer(device, upload);
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
-    const SDL_GPUTextureTransferInfo from{.transfer_buffer = upload,
-                                          .offset = 0,
-                                          .pixels_per_row = static_cast<Uint32>(ground.width),
-                                          .rows_per_layer = 0};
-    const SDL_GPUTextureRegion to{.texture = ground_texture,
-                                  .mip_level = 0,
-                                  .layer = 0,
-                                  .x = 0,
-                                  .y = 0,
-                                  .z = 0,
-                                  .w = static_cast<Uint32>(ground.width),
-                                  .h = static_cast<Uint32>(ground.height),
-                                  .d = 1};
-    SDL_UploadToGPUTexture(copy, &from, &to, false);
-    SDL_EndGPUCopyPass(copy);
-    SDL_ReleaseGPUTransferBuffer(device, upload);
     ground_id = ground.id;
     return true;
 }
@@ -1362,7 +1304,7 @@ std::expected<void, std::string> GpuRenderer::State::show(SDL_GPUCommandBuffer* 
     const bool crt = shown_look == Look::kCrt || shown_look == Look::kXbr;
     const bool whole_pixels = shown_look == Look::kCrt || shown_look == Look::kXbr;
     const bool own_format = own || crt;
-    SDL_GPUGraphicsPipeline* with = own_format ? show_pipeline_own : show_pipeline;
+    SDL_GPUGraphicsPipeline* with = shows(Shown::kPicture, own_format);
     // The HUD slides aside first, and the minimap fades in when it is there; taken away, the minimap fades out and
     // then the HUD slides back. (A picture read back is shown as it ends up.) Fading out, it is the minimap as it
     // last was.
@@ -1393,24 +1335,15 @@ std::expected<void, std::string> GpuRenderer::State::show(SDL_GPUCommandBuffer* 
     const float dark = 1.0F - std::clamp(screen.bright, 0.0F, 1.0F);
     const bool with_minimap = faded_in > 0.0F && dark < 1.0F && over_width != 0;
     const bool with_overlay = whole == 0 && upload_overlay(commands);
-    void* mapped = SDL_MapGPUTransferBuffer(device, palette_upload, true);
-    if (mapped == nullptr) {
-        return sdl_error("the palette");
-    }
-    auto* colours = static_cast<std::uint8_t*>(mapped);
+    std::array<std::uint8_t, std::size_t{kColours} * 4> colours{};
     for (std::size_t i = 0; i < kColours; ++i) {
         const assets::Rgb& colour = screen.palette.at(i);
         const std::array<std::uint8_t, 4> rgba{colour.r, colour.g, colour.b, screen.glow.at(i)};  // (the glow)
-        std::memcpy(colours + (i * 4), rgba.data(), rgba.size());  // NOLINT(*-pointer-arithmetic)
+        std::ranges::copy(rgba, colours.begin() + static_cast<std::ptrdiff_t>(i * 4));
     }
-    SDL_UnmapGPUTransferBuffer(device, palette_upload);
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
-    const SDL_GPUTextureTransferInfo from{
-        .transfer_buffer = palette_upload, .offset = 0, .pixels_per_row = kColours, .rows_per_layer = 0};
-    const SDL_GPUTextureRegion to{
-        .texture = palette_texture, .mip_level = 0, .layer = 0, .x = 0, .y = 0, .z = 0, .w = kColours, .h = 1, .d = 1};
-    SDL_UploadToGPUTexture(copy, &from, &to, true);
-    SDL_EndGPUCopyPass(copy);
+    if (!upload(commands, palette_upload, palette_texture, colours, static_cast<int>(kColours), 0, 1, true, true)) {
+        return sdl_error("the palette");
+    }
     const bool grounded =
         screen.ground != nullptr && (screen.ground->id == ground_id || upload_ground(commands, *screen.ground));
 
@@ -1688,7 +1621,7 @@ std::expected<void, std::string> GpuRenderer::State::show(SDL_GPUCommandBuffer* 
             how.vikings.at(who) = {static_cast<float>(viking.x) * kToMinimap, static_cast<float>(viking.y) * kToMinimap,
                                    viking.there ? 1.0F : 0.0F, viking.played ? 1.0F : 0.0F};
         }
-        SDL_BindGPUGraphicsPipeline(pass, own_format ? over_pipeline_own : over_pipeline);
+        SDL_BindGPUGraphicsPipeline(pass, shows(Shown::kOver, own_format));
         SDL_PushGPUVertexUniformData(commands, 0, &placed, sizeof(placed));
         SDL_PushGPUFragmentUniformData(commands, 0, &how, sizeof(how));
         const SDL_GPUTextureSamplerBinding over_picture{.texture = over_texture, .sampler = smooth};
@@ -1708,7 +1641,7 @@ std::expected<void, std::string> GpuRenderer::State::show(SDL_GPUCommandBuffer* 
                              .unused = {}};
             const Gauge gauge{.size = {kGaugeAt[2], kGaugeAt[3], kGaugeRadius, 1},
                               .left = {std::clamp(*screen.rewind_left, 0.0F, 1.0F), faded_in, dark, 0}};
-            SDL_BindGPUGraphicsPipeline(pass, own_format ? gauge_pipeline_own : gauge_pipeline);
+            SDL_BindGPUGraphicsPipeline(pass, shows(Shown::kGauge, own_format));
             SDL_PushGPUVertexUniformData(commands, 0, &bar, sizeof(bar));
             SDL_PushGPUFragmentUniformData(commands, 0, &gauge, sizeof(gauge));
             SDL_DrawGPUPrimitives(pass, kCorners, 1, 0, 0);
@@ -1729,7 +1662,7 @@ std::expected<void, std::string> GpuRenderer::State::show(SDL_GPUCommandBuffer* 
             std::array<float, 2> size;
             std::array<float, 2> unused;
         };
-        SDL_BindGPUGraphicsPipeline(pass, own_format ? mark_pipeline_own : mark_pipeline);
+        SDL_BindGPUGraphicsPipeline(pass, shows(Shown::kMark, own_format));
         const auto mark = [&](int nudge, const std::array<float, 4>& tint) {
             const Placed placed{.dest = {static_cast<float>(left) +
                                              (static_cast<float>(kScreenWidth - kFromEdge - kWide + nudge) * scale),
@@ -1769,7 +1702,7 @@ std::expected<void, std::string> GpuRenderer::State::show(SDL_GPUCommandBuffer* 
                             .source = {0, 0, kScreenWidth, kScreenHeight},
                             .size = {static_cast<float>(width), static_cast<float>(height)},
                             .unused = {}};
-        SDL_BindGPUGraphicsPipeline(pass, own_format ? panel_pipeline_own : panel_pipeline);
+        SDL_BindGPUGraphicsPipeline(pass, shows(Shown::kPanel, own_format));
         SDL_PushGPUVertexUniformData(commands, 0, &placed, sizeof(placed));
         const SDL_GPUTextureSamplerBinding laid{.texture = overlay_texture, .sampler = sampler};
         SDL_BindGPUFragmentSamplers(pass, 0, &laid, 1);
@@ -1810,9 +1743,9 @@ void GpuRenderer::State::show_xbr(SDL_GPUCommandBuffer* commands, SDL_GPUTexture
     colour.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, nullptr);
     if (which == Look::kCrt) {
-        SDL_BindGPUGraphicsPipeline(pass, own ? hyllian_pipeline_own : hyllian_pipeline);
+        SDL_BindGPUGraphicsPipeline(pass, shows(Shown::kHyllian, own));
     } else {
-        SDL_BindGPUGraphicsPipeline(pass, own ? xbr_pipeline_own : xbr_pipeline);
+        SDL_BindGPUGraphicsPipeline(pass, shows(Shown::kXbr, own));
     }
     SDL_PushGPUVertexUniformData(commands, 0, &placed, sizeof(placed));
     SDL_PushGPUFragmentUniformData(commands, 0, &on, sizeof(on));
