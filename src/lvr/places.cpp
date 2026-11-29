@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "assets/reader.hpp"
+
 namespace lvr {
 
 namespace {
@@ -53,8 +55,7 @@ std::optional<std::uint16_t> word_at(std::span<const std::byte> bytes, std::size
     if (at + 2 > bytes.size()) {
         return std::nullopt;
     }
-    return static_cast<std::uint16_t>(std::to_integer<unsigned>(bytes[at]) |
-                                      (std::to_integer<unsigned>(bytes[at + 1]) << 8U));
+    return assets::u16le_at(bytes, at);
 }
 
 // One instruction, as far as pairing needs it.

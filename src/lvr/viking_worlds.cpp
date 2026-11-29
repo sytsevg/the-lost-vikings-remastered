@@ -14,8 +14,7 @@ void Viking::use_pump(World& world, Entity& pump) {
         s.doing == Doing::kDizzyFalling) {
         return after_acting(world);
     }
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     sound(world, effect::kPumped);
     pump.message = message::kAsked;
     if (s.who == kind::kOlaf) {
@@ -98,8 +97,7 @@ bool Viking::inflated_deadly(World& world) {
         speed_y = 0;
         return false;
     }
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     static const TileTypes below =
         tile_types({tile::kWater, tile::kLava11, tile::kLava, tile::kSpikes, tile::kElectricity});
     static const TileTypes above = tile_types({tile::kSpikes, tile::kElectricity});
@@ -144,9 +142,7 @@ bool Viking::told_inflated(World& world) {
 }
 
 void Viking::inflated_turn(World& world) {
-    if (found(Test::kWall)) {
-        speed_x = 0;
-    }
+    stop_at_a_wall();
     if (found(Test::kDeadly) && inflated_deadly(world)) {
         return;
     }
@@ -183,8 +179,7 @@ void Viking::take_controls(World& world) {
         s.doing == Doing::kDizzyFalling) {
         return after_acting(world);
     }
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     if (s.who == kind::kOlaf) {
         s.shield_away = true;
     }
@@ -241,8 +236,7 @@ void Viking::step_into(World& world, const Entity& teleporter) {
         s.doing == Doing::kDizzyFalling) {
         return after_acting(world);
     }
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     s.doing = Doing::kTeleporting;
     hit_class = 0;
     hit_mask &= static_cast<std::uint16_t>(~kVikingMaskBits);
@@ -253,14 +247,12 @@ void Viking::step_into(World& world, const Entity& teleporter) {
 }
 
 void Viking::fade_away(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kFadingAway);
 }
 
 void Viking::appear(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kAppearing);
 }
 
@@ -304,8 +296,7 @@ void Viking::led_walk(World& world) {
 }
 
 void Viking::led_walking(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kLedWalking, {Test::kWall});
 }
 
@@ -332,14 +323,12 @@ void Viking::cheer(World& world) {
 }
 
 void Viking::cheering(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kCheering);
 }
 
 void Viking::arriving(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kArriving);
 }
 

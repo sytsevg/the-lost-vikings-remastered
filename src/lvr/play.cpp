@@ -856,11 +856,6 @@ const SceneGraphics& Play::graphics() {
 }
 
 void Play::start_demo(int& slot) {
-    // The levels the title shows when it is left alone, in turn, and their recordings.
-    constexpr std::array<int, 6> kDemoLevels{2, 9, 8, 15, 23, 25};
-    constexpr std::array<std::uint16_t, 6> kDemoRecordings{418, 419, 420, 422, 421, 448};
-    constexpr std::uint16_t kIntroRecording = 443;
-    constexpr std::uint16_t kEmptyRecording = 444;
     state_.demo_count = state_.demo_word = state_.demo_keys = 0;
     const bool wanted = state_.demo_wanted;
     state_.demo_wanted = false;
@@ -869,20 +864,21 @@ void Play::start_demo(int& slot) {
         state_.playback = false;
         return;
     }
-    std::uint16_t entry = kEmptyRecording;
+    std::uint16_t entry = assets::kEmptyInputEntry;
     if (slot == scene::kIntro) {
-        entry = kIntroRecording;
+        entry = assets::kIntroInputEntry;
     } else if (slot != scene::kVillageDemo && slot != scene::kStarfield && slot != scene::kEnding &&
                slot != scene::kShip) {
-        slot = kDemoLevels.at(static_cast<std::size_t>(state_.demo_index));
-        entry = kDemoRecordings.at(static_cast<std::size_t>(state_.demo_index));
+        // The levels the title shows when it is left alone, in turn, and their recordings.
+        const assets::DemoInfo& demo = assets::kDemos.at(static_cast<std::size_t>(state_.demo_index));
+        slot = demo.level - 1;
+        entry = demo.input_entry;
     }
     state_.recording.clear();
     state_.demo_at = 0;
     if (const auto bytes = assets::load_entry(files_->archive(), entry)) {
         for (std::size_t i = 0; i + 1 < bytes->size(); i += 2) {
-            state_.recording.push_back(static_cast<std::uint16_t>(std::to_integer<unsigned>((*bytes)[i]) |
-                                                                  (std::to_integer<unsigned>((*bytes)[i + 1]) << 8U)));
+            state_.recording.push_back(assets::u16le_at(*bytes, i));
         }
     }
 }

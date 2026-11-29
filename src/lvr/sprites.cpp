@@ -493,7 +493,7 @@ void PiecePainter::unpack(const Pieces& pieces, const Sprite& sprite, const Spri
     if (entry + 1 >= set.size()) {
         return;
     }
-    std::size_t in = std::to_integer<std::size_t>(set[entry]) | (std::to_integer<std::size_t>(set[entry + 1]) << 8U);
+    std::size_t in = assets::u16le_at(set, entry);
     std::size_t out = *buffer;
     const unsigned colours = 0x80U | (unsigned{piece.colour} << 4U);
     const auto next = [&set, &in]() { return in < set.size() ? std::to_integer<unsigned>(set[in++]) : 0U; };
@@ -583,8 +583,7 @@ std::expected<AnimationTables, std::string> load_animation_tables(std::span<cons
             return false;
         }
         for (std::size_t i = 0; i < into.size(); ++i) {
-            into[i] = u16(std::to_integer<unsigned>(exe[range.offset + (2 * i)]) |
-                          (std::to_integer<unsigned>(exe[range.offset + (2 * i) + 1]) << 8U));
+            into[i] = assets::u16le_at(exe, range.offset + (2 * i));
         }
         return true;
     };

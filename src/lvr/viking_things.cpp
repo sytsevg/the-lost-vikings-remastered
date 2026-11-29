@@ -15,8 +15,7 @@ bool Viking::act(World& world) {
         act_on(world);
         return true;
     }
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kActing, {Test::kWall, Test::kDeadly, Test::kTouchesThing});
     return true;
 }
@@ -216,9 +215,7 @@ void Viking::hand_over(World& world) {
 void Viking::resume_acting(World& world) {
     switch (s.at) {
         case At::kUsingKey:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (landed() || found(Test::kFloorOrCeiling)) {
                 speed_y = 0;
             }
@@ -240,9 +237,7 @@ void Viking::resume_acting(World& world) {
             }
             return after_item(world);
         case At::kActing:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (found(Test::kDeadly) && deadly(world)) {
                 return;
             }
@@ -251,9 +246,7 @@ void Viking::resume_acting(World& world) {
             }
             return act_on(world);
         case At::kActed:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (landed() || found(Test::kFloorOrCeiling)) {
                 speed_y = 0;
             }

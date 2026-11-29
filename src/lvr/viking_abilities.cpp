@@ -19,16 +19,8 @@ void Viking::charge(World& world) {
 }
 
 void Viking::charging(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kCharging, {Test::kTouchesEnemy, Test::kBreakableWall, Test::kWall, Test::kDeadly});
-}
-
-void Viking::charging_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    charging_after_item(world);
 }
 
 void Viking::charging_after_item(World& world) {
@@ -74,17 +66,7 @@ void Viking::head_hits(World& world) {
 }
 
 void Viking::head_hit(World& world) {
-    if ((input(world).pressed & key::kS) != 0 && act(world)) {
-        return;
-    }
-    head_hit_after_acting(world);
-}
-
-void Viking::head_hit_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    head_hit_after_item(world);
+    act_or(world, &Viking::head_hit_after_acting);
 }
 
 void Viking::head_hit_after_item(World& world) {
@@ -110,13 +92,6 @@ void Viking::bounce(World& world) {
     }
 }
 
-void Viking::bouncing_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    bouncing_after_item(world);
-}
-
 void Viking::bounce_again(World& world) {
     s.doing = Doing::kBouncingAgain;
     world.play(*this, anim::kErikBouncesAgain);
@@ -132,22 +107,13 @@ void Viking::get_up(World& world) {
     s.doing = Doing::kGettingUp;
     sound(world, effect::kBackOnHisFeet);
     world.play(*this, anim::kErikGetsUp);
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     on_his_feet(world);
 }
 
 void Viking::on_his_feet(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(s.doing == Doing::kGettingUp ? At::kGettingUp : At::kStoppingCharge, {Test::kWall, Test::kDeadly});
-}
-
-void Viking::on_his_feet_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    on_his_feet_after_item(world);
 }
 
 // --- Olaf: the shield ---
@@ -163,10 +129,7 @@ void Viking::turn_shield(World& world) {
             world.play(*this, anim::kOlafStopsShieldUp);
         }
     }
-    if ((input(world).pressed & key::kS) != 0 && act(world)) {
-        return;
-    }
-    standing_after_acting(world);
+    act_or(world, &Viking::standing_after_acting);
 }
 
 void Viking::lower_shield(const World& world) {
@@ -228,8 +191,7 @@ void Viking::swing(World& world) {
 void Viking::draw_bow(World& world) {
     world.play(*this, anim::kBaleogDrawsBow);
     s.doing = Doing::kOther;
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     baleog_waits(world, At::kDrawingBow);
 }
 
@@ -292,10 +254,7 @@ void Viking::resume_ability(World& world) {
             if (message != 0 && told(world)) {
                 return;
             }
-            if ((input(world).pressed & key::kS) != 0 && act(world)) {
-                return;
-            }
-            return charging_after_acting(world);
+            return act_or(world, &Viking::charging_after_acting);
         case At::kHeadHit:
             if (found(Test::kDeadly) && deadly(world)) {
                 return;
@@ -309,9 +268,7 @@ void Viking::resume_ability(World& world) {
             return head_hit(world);
         case At::kBouncing:
         case At::kBouncingDown:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (landed() || found(Test::kFloorOrCeiling)) {
                 if (s.at == At::kBouncingDown) {
                     return s.doing == Doing::kBouncing ? bounce_again(world) : get_up(world);
@@ -324,22 +281,15 @@ void Viking::resume_ability(World& world) {
             if (message != 0 && told(world)) {
                 return;
             }
-            if ((input(world).pressed & key::kS) != 0 && act(world)) {
-                return;
-            }
-            return bouncing_after_acting(world);
+            return act_or(world, &Viking::bouncing_after_acting);
         case At::kHanging:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (message != 0 && told(world)) {
                 return;
             }
             return hanging(world);
         case At::kBlownBack:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             return grounded(world);
         case At::kDrawingBow:
         case At::kAiming:
@@ -358,9 +308,7 @@ void Viking::resume_ability(World& world) {
             return baleog_goes_on(world);
         case At::kGettingUp:
         case At::kStoppingCharge:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (found(Test::kDeadly) && deadly(world)) {
                 return;
             }
@@ -373,10 +321,7 @@ void Viking::resume_ability(World& world) {
             if (!animation_waits()) {
                 return keys(world);
             }
-            if ((input(world).pressed & key::kS) != 0 && act(world)) {
-                return;
-            }
-            return on_his_feet_after_acting(world);
+            return act_or(world, &Viking::on_his_feet_after_acting);
         default:
             return;
     }

@@ -161,8 +161,7 @@ std::expected<std::vector<XmidiSequence>, Error> parse_xmidi(std::span<const std
     if (!info || !is(*info, "INFO") || info->body.size() < 2) {
         return std::unexpected{Error::kBadChunk};
     }
-    const auto count = static_cast<std::size_t>(std::to_integer<unsigned>(info->body[0]) |
-                                                (std::to_integer<unsigned>(info->body[1]) << 8U));
+    const std::size_t count = u16le_at(info->body, 0);
     auto cat_chunk = next_chunk(top);
     if (!cat_chunk) {
         return std::unexpected{cat_chunk.error()};
@@ -254,8 +253,7 @@ std::expected<OplDriverTables, Error> parse_opl_driver(std::span<const std::byte
     }
     OplDriverTables t;
     for (std::size_t i = 0; i < t.fnumbers.size(); ++i) {
-        t.fnumbers.at(i) = static_cast<std::uint16_t>(std::to_integer<unsigned>(data[0x10D + (2 * i)]) |
-                                                      (std::to_integer<unsigned>(data[0x10E + (2 * i)]) << 8U));
+        t.fnumbers.at(i) = u16le_at(data, 0x10D + (2 * i));
     }
     copy_bytes(t.blocks, data, 0x28D);
     copy_bytes(t.note_in_octave, data, 0x2ED);

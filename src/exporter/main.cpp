@@ -346,14 +346,10 @@ std::expected<SlotTables, std::string> load_slot_tables(std::span<const std::byt
         return std::unexpected{std::format("{}: the slot tables are past the end of the file", assets::kExeName)};
     }
     const auto slots = exe.subspan(range.offset, range.size);
-    const auto word = [slots](std::size_t i) {
-        return static_cast<std::uint16_t>(std::to_integer<unsigned>(slots[2 * i]) |
-                                          (std::to_integer<unsigned>(slots[(2 * i) + 1]) << 8U));
-    };
     SlotTables tables;
     for (std::size_t i = 0; i < SlotTables::kSlots; ++i) {
-        tables.headers.at(i) = word(i);
-        tables.databases.at(i) = word(i + SlotTables::kSlots);
+        tables.headers.at(i) = assets::u16le_at(slots, 2 * i);
+        tables.databases.at(i) = assets::u16le_at(slots, 2 * (i + SlotTables::kSlots));
     }
     return tables;
 }

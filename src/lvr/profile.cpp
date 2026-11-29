@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 
+#include "assets/hash.hpp"
 #include "lvr/archive.hpp"
 
 namespace lvr {
@@ -146,12 +147,7 @@ constexpr std::array<std::uint8_t, 4> kQuicksaveKind{'L', 'V', 'R', 'Q'};
 
 // A sum over the world's bytes (FNV-1a), written after them: a file that was damaged isn't read as a world.
 std::uint64_t sum_of(const std::vector<std::uint8_t>& bytes) noexcept {
-    constexpr std::uint64_t kPrime = 0x100000001b3ULL;
-    std::uint64_t sum = 0xcbf29ce484222325ULL;
-    for (const std::uint8_t byte : bytes) {
-        sum = (sum ^ byte) * kPrime;
-    }
-    return sum;
+    return assets::fnv1a64(std::as_bytes(std::span{bytes}));
 }
 
 }  // namespace

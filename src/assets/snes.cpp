@@ -24,11 +24,6 @@ constexpr unsigned kIndexMask = 0x3ffU;
 constexpr std::size_t kBackdropFields = 0x34;
 constexpr std::size_t kHeaderFixedSize = 0x43;
 
-std::uint16_t word_at(std::span<const std::byte> data, std::size_t at) {
-    return static_cast<std::uint16_t>(std::to_integer<unsigned>(data[at]) |
-                                      (std::to_integer<unsigned>(data[at + 1]) << 8U));
-}
-
 template <typename T>
 std::expected<T, std::string> named(std::expected<T, Error> value, std::string_view what, std::size_t chunk) {
     return std::move(value).transform_error(
@@ -94,7 +89,7 @@ std::expected<SnesRom, Error> SnesRom::parse(std::vector<std::byte> image) {
     }
     const auto offset_at = [&image](std::size_t index) {
         const std::size_t at = kSnesChunkTable + (4 * index);
-        return kSnesChunkTable + (std::size_t{word_at(image, at + 2)} * kSnesBankSize) + word_at(image, at);
+        return kSnesChunkTable + (std::size_t{u16le_at(image, at + 2)} * kSnesBankSize) + u16le_at(image, at);
     };
     // The first chunk starts where the table ends.
     const std::size_t first = offset_at(0);
@@ -145,13 +140,13 @@ std::expected<BackdropHeader, Error> parse_backdrop_header(std::span<const std::
         return std::unexpected{Error::kTruncated};
     }
     const std::size_t at = kBackdropFields;
-    return BackdropHeader{.width = word_at(header, at),
-                          .height = word_at(header, at + 2),
-                          .map_chunk = word_at(header, at + 5),
-                          .tiles_chunk = word_at(header, at + 7),
-                          .quads_chunk = word_at(header, at + 9),
-                          .scroll_x = word_at(header, at + 11),
-                          .scroll_y = word_at(header, at + 13)};
+    return BackdropHeader{.width = u16le_at(header, at),
+                          .height = u16le_at(header, at + 2),
+                          .map_chunk = u16le_at(header, at + 5),
+                          .tiles_chunk = u16le_at(header, at + 7),
+                          .quads_chunk = u16le_at(header, at + 9),
+                          .scroll_x = u16le_at(header, at + 11),
+                          .scroll_y = u16le_at(header, at + 13)};
 }
 
 std::expected<std::vector<IndexedImage>, Error> decode_snes_tiles(std::span<const std::byte> data) {
@@ -186,7 +181,7 @@ std::expected<void, Error> load_snes_palette(Palette& palette, std::span<const s
     }
     const auto wide = [](unsigned v) { return static_cast<std::uint8_t>((v << 3U) | (v >> 2U)); };
     for (std::size_t i = 0; i < data.size() / 2 && first + i < palette.size(); ++i) {
-        const unsigned word = word_at(data, 2 * i);
+        const unsigned word = u16le_at(data, 2 * i);
         palette[first + i] = Rgb{.r = wide(word & 31U), .g = wide((word >> 5U) & 31U), .b = wide((word >> 10U) & 31U)};
     }
     return {};
@@ -200,12 +195,12 @@ std::expected<IndexedImage, Error> draw_snes_map(std::span<const std::byte> map,
     }
     IndexedImage image = make_image(width * kSnesQuadSize, height * kSnesQuadSize);
     for (std::size_t cell = 0; cell < width * height; ++cell) {
-        const std::size_t quad = word_at(map, 2 * cell) & kIndexMask;
+        const std::size_t quad = u16le_at(map, 2 * cell) & kIndexMask;
         if ((quad + 1) * kSnesQuadBytes > quads.size()) {
             return std::unexpected{Error::kBadReference};
         }
         for (std::size_t part = 0; part < 4; ++part) {
-            const unsigned word = word_at(quads, (quad * kSnesQuadBytes) + (2 * part));
+            const unsigned word = u16le_at(quads, (quad * kSnesQuadBytes) + (2 * part));
             const std::size_t index = word & kIndexMask;
             if (index >= tiles.size()) {
                 return std::unexpected{Error::kBadReference};

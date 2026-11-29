@@ -200,17 +200,13 @@ void Viking::resume_moving(World& world) {
             }
             return fall_in(world);
         case At::kStanding:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (found(Test::kDeadly) && deadly(world)) {
                 return;
             }
             return standing(world);
         case At::kRising:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (found(Test::kFloorOrCeiling)) {
                 speed_y = 0;
             }
@@ -225,9 +221,7 @@ void Viking::resume_moving(World& world) {
             }
             return falling(world);
         case At::kFalling:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (landed()) {
                 return landed(world);
             }
@@ -277,8 +271,7 @@ void Viking::start(World& world) {
     if (on_the_ship) {
         s.doing = s.who == kind::kErik ? Doing::kStanding : Doing::kOther;
         world.play(*this, looks().stands);
-        keep_on_ground();
-        world.animate(*this);
+        world.animate_on_ground(*this);
         return cheer(world);
     }
     if (s.who == kind::kOlaf) {  // his shield is an entity of its own
@@ -287,8 +280,7 @@ void Viking::start(World& world) {
     s.doing = s.who == kind::kErik ? Doing::kStanding : Doing::kOther;
     acts_as = tile::kViking;
     world.play(*this, looks().stands);
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kStarted);
 }
 
@@ -300,8 +292,7 @@ void Viking::fall_in(World& world) {
 // --- Standing and walking ---
 
 void Viking::stand(World& world) {
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kStanding, {Test::kWall, Test::kDeadly});
 }
 
@@ -339,13 +330,6 @@ void Viking::keys(World& world) {
         }
     }
     standing_after_acting(world);
-}
-
-void Viking::standing_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    standing_after_item(world);
 }
 
 void Viking::standing_after_item(World& world) {
@@ -506,10 +490,7 @@ void Viking::falling(World& world) {
                 world.play(*this, looks().floats);
             }
         }
-        if ((input(world).pressed & key::kS) != 0 && act(world)) {
-            return;
-        }
-        return falling_after_acting(world);
+        return act_or(world, &Viking::falling_after_acting);
     }
     if (s.who == kind::kBaleog) {
         if ((speed_y >= kLongFall) != s.long_fall_shown) {
@@ -537,17 +518,7 @@ void Viking::falling(World& world) {
     if (!played(world)) {
         return drift(world);
     }
-    if ((input(world).pressed & key::kS) != 0 && act(world)) {
-        return;
-    }
-    falling_after_acting(world);
-}
-
-void Viking::falling_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    falling_after_item(world);
+    act_or(world, &Viking::falling_after_acting);
 }
 
 void Viking::falling_after_item(World& world) {
@@ -635,8 +606,7 @@ void Viking::landed(World& world) {
 }
 
 void Viking::land_hard(World& world) {
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     world.shake_y = {.amount = 1, .offset = 0, .ticks = 8};
     const auto my_bit = static_cast<std::uint16_t>(by_who(1, 2, 4));
     if (world.vikings_falling_in != 0) {
@@ -657,8 +627,7 @@ void Viking::land_hard(World& world) {
 void Viking::after_landing_hard(World& world) {
     if (health == 0) {
         sound(world, effect::kHeavyLanding);
-        speed_x = speed_y = 0;
-        set_falling(false);
+        halt();
         die(world);
         world.play(*this, looks().dies_from_a_fall);
         return dying_on_the_ground(world);
@@ -674,8 +643,7 @@ void Viking::dizzy(World& world) {
         return dizzy_in_the_air(world);
     }
     s.doing = Doing::kDizzy;
-    keep_on_ground();
-    world.animate(*this);
+    world.animate_on_ground(*this);
     wait(At::kDizzy, {Test::kWall, Test::kDeadly});
 }
 
@@ -688,13 +656,6 @@ void Viking::dizzy_in_the_air(World& world) {
         s.doing = Doing::kDizzyRising;
         wait(At::kDizzyInTheAir, {Test::kWall, Test::kFloorOrCeiling, Test::kDeadly});
     }
-}
-
-void Viking::dizzy_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    dizzy_after_item(world);
 }
 
 void Viking::dizzy_after_item(World& world) {
@@ -729,8 +690,7 @@ void Viking::onto_ladder(World& world, bool up) {
     s.doing = Doing::kClimbing;
     s.climbs = 0;  // (no step of the climb yet)
     s.shield_away = s.who == kind::kOlaf;
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     const std::uint8_t beside = type_at(world, x + kCellSize, up ? box.top - 1 : box.bottom + 1);
     const bool ladder_to_the_right =
         up ? (beside == tile::kLadder || beside == tile::kLadderTop || beside == tile::kLadder0D)

@@ -189,6 +189,31 @@ class Viking : public Entity {
     void sound(World& world, std::uint8_t effect) const { world.sound(*this, effect); }
     void set_falling(bool on) { set_flag(entity_flag::kFalls, on); }
     void keep_on_ground() { set_flag(entity_flag::kPutOnGround); }
+    // S, newly pressed, acts on what he is at, and that is his turn; otherwise he goes on with `next`.
+    void act_or(World& world, void (Viking::*next)(World&)) {
+        if ((input(world).pressed & key::kS) != 0 && act(world)) {
+            return;
+        }
+        (this->*next)(world);
+    }
+    // E, newly pressed, uses the chosen item, and that is his turn; otherwise he goes on with `next`.
+    void item_or(World& world, void (Viking::*next)(World&)) {
+        if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
+            return;
+        }
+        (this->*next)(world);
+    }
+    // He stands still where he is, and falls no further.
+    void halt() {
+        speed_x = speed_y = 0;
+        set_falling(false);
+    }
+    // A wall he found (Test::kWall) takes his speed across.
+    void stop_at_a_wall() {
+        if (found(Test::kWall)) {
+            speed_x = 0;
+        }
+    }
     void face(World& world, bool left);
     bool played(const World& world) const { return world.is_played(slot); }
     // The keys he goes by: his player's, or those of the last one who played him (as the original's
@@ -215,7 +240,7 @@ class Viking : public Entity {
     void grounded(World& world);
     // What the player asks of him.
     void keys(World& world);
-    void standing_after_acting(World& world);
+    void standing_after_acting(World& world) { item_or(world, &Viking::standing_after_item); }
     void standing_after_item(World& world);
     void arrow_keys(World& world);
     void walk(World& world, bool left);
@@ -224,7 +249,7 @@ class Viking : public Entity {
     void slow_down(World& world);
     void fall(World& world);
     void falling(World& world);
-    void falling_after_acting(World& world);
+    void falling_after_acting(World& world) { item_or(world, &Viking::falling_after_item); }
     void falling_after_item(World& world);
     // No key steers him: his speed across wears off.
     void drift(World& world);
@@ -235,7 +260,7 @@ class Viking : public Entity {
     void after_landing_hard(World& world);
     void dizzy(World& world);
     void dizzy_in_the_air(World& world);
-    void dizzy_after_acting(World& world);
+    void dizzy_after_acting(World& world) { item_or(world, &Viking::dizzy_after_item); }
     void dizzy_after_item(World& world);
     // The step sideways to the ladder's middle: its two cells meet there.
     void onto_ladder(World& world, bool up);
@@ -299,7 +324,7 @@ class Viking : public Entity {
     // Hit: he loses the health it says and is knocked back, away from where it came from.
     void hurt(World& world);
     void being_hurt(World& world);
-    void hurt_after_acting(World& world);
+    void hurt_after_acting(World& world) { item_or(world, &Viking::hurt_after_item); }
     void hurt_after_item(World& world);
     // Back to what he was doing, after something took him out of it.
     void carry_on(World& world);
@@ -334,22 +359,22 @@ class Viking : public Entity {
     void jump(World& world);
     void charge(World& world);
     void charging(World& world);
-    void charging_after_acting(World& world);
+    void charging_after_acting(World& world) { item_or(world, &Viking::charging_after_item); }
     void charging_after_item(World& world);
     void head_hits_enemy(World& world);
     void head_hits_wall(World& world, bool breakable);
     void head_hits(World& world);
     void head_hit(World& world);
-    void head_hit_after_acting(World& world);
+    void head_hit_after_acting(World& world) { item_or(world, &Viking::head_hit_after_item); }
     void head_hit_after_item(World& world);
     void bounce(World& world);
-    void bouncing_after_acting(World& world);
+    void bouncing_after_acting(World& world) { item_or(world, &Viking::bouncing_after_item); }
     void bouncing_after_item(World& world) { bounce(world); }
     // He lands on his back and bounces once more.
     void bounce_again(World& world);
     void get_up(World& world);
     void on_his_feet(World& world);
-    void on_his_feet_after_acting(World& world);
+    void on_his_feet_after_acting(World& world) { item_or(world, &Viking::on_his_feet_after_item); }
     void on_his_feet_after_item(World& world) { on_his_feet(world); }
     // Before him, or over his head: the F and D keys change between the two. The shield itself is an entity that
     // looks at shield_up() and shield_away().

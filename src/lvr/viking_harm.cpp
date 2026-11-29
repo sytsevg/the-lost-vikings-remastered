@@ -24,8 +24,7 @@ bool Viking::told(World& world) {
         case message::kImpaled:
             if (world.database != database::kSpaceship) {  // impaled, in the worlds that have spikes
                 sound(world, effect::kImpaled);
-                speed_x = speed_y = 0;
-                set_falling(false);
+                halt();
                 die(world);
                 acts_as = tile::kBody;
                 world.play(*this, by_who(anim::kVikingImpaledFromBelow));
@@ -99,8 +98,7 @@ bool Viking::told(World& world) {
             }
             die(world);
             acts_as = tile::kBody;
-            speed_x = speed_y = 0;
-            set_falling(false);
+            halt();
             world.play(*this, looks().electrocuted);
             dying(world);
             return true;
@@ -139,8 +137,7 @@ bool Viking::told(World& world) {
             }
             s.doing = Doing::kOther;
             speed_x = kBlownBack;
-            keep_on_ground();
-            world.animate(*this);
+            world.animate_on_ground(*this);
             wait(At::kBlownBack, {Test::kWall});
             return true;
         case message::kBeamed:
@@ -149,8 +146,7 @@ bool Viking::told(World& world) {
                 return false;
             }
             s.beamed = true;
-            speed_x = speed_y = 0;
-            set_falling(false);
+            halt();
             s.doing = Doing::kTeleporting;
             hit_class = 0;
             hit_mask &= static_cast<std::uint16_t>(~kVikingMaskBits);
@@ -239,8 +235,7 @@ void Viking::hurt(World& world) {
         if (message == message::kBurned || message == message::kScorched) {
             sound(world, effect::kDrowned);
             die(world);
-            speed_x = speed_y = 0;
-            set_falling(false);
+            halt();
             world.play(*this, by_who(anim::kVikingBurnsUp));
             return dying_on_the_ground(world);
         }
@@ -268,13 +263,6 @@ void Viking::being_hurt(World& world) {
         s.doing = Doing::kHurt;
         wait(At::kHurt, {Test::kWall, Test::kFloorOrCeiling, Test::kDeadly});
     }
-}
-
-void Viking::hurt_after_acting(World& world) {
-    if ((input(world).pressed & key::kE) != 0 && use_item(world)) {
-        return;
-    }
-    hurt_after_item(world);
 }
 
 void Viking::hurt_after_item(World& world) {
@@ -308,10 +296,7 @@ void Viking::hurt_after_item(World& world) {
             world.flip_across(*this);
         }
         lower_shield(world);
-        if ((input(world).pressed & key::kS) != 0 && act(world)) {
-            return;
-        }
-        return standing_after_acting(world);
+        return act_or(world, &Viking::standing_after_acting);
     }
     standing(world);
 }
@@ -364,8 +349,7 @@ bool Viking::deadly(World& world) {
         speed_y = 0;
         return false;
     }
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     // Each world has its own of these; a world without one has no such cells.
     if (find_beside(world, *this, Side::kBelow, types().water)) {
         sound(world, effect::kSplash);
@@ -471,8 +455,7 @@ bool Viking::crushed(World& world) {
     die(world);
     sound(world, effect::kSquashed);
     acts_as = tile::kFree;
-    speed_x = speed_y = 0;
-    set_falling(false);
+    halt();
     world.play(*this, looks().crushed);
     face(world, push >= 0);
     s.crush_parts_left = 4;
@@ -548,9 +531,7 @@ void Viking::dead(World& world) {
 void Viking::resume_harmed(World& world) {
     switch (s.at) {
         case At::kHurt:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (landed() || found(Test::kFloorOrCeiling)) {
                 if (s.doing == Doing::kHurtFalling) {
                     set_falling(false);
@@ -563,14 +544,9 @@ void Viking::resume_harmed(World& world) {
             if (message != 0 && told_while_hurt(world)) {
                 return;
             }
-            if ((input(world).pressed & key::kS) != 0 && act(world)) {
-                return;
-            }
-            return hurt_after_acting(world);
+            return act_or(world, &Viking::hurt_after_acting);
         case At::kDizzy:
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (found(Test::kDeadly) && deadly(world)) {
                 return;
             }
@@ -578,18 +554,13 @@ void Viking::resume_harmed(World& world) {
                 (input(world).pressed & key::kSOrE) != 0) {
                 s.returns_to_landing = false;
             }
-            if ((input(world).pressed & key::kS) != 0 && act(world)) {
-                return;
-            }
-            return dizzy_after_acting(world);
+            return act_or(world, &Viking::dizzy_after_acting);
         case At::kDizzyInTheAir:
             if (found(Test::kWall) || (landed() || found(Test::kFloorOrCeiling)) || found(Test::kDeadly) ||
                 (input(world).pressed & key::kSOrE) != 0) {
                 s.returns_to_landing = false;
             }
-            if (found(Test::kWall)) {
-                speed_x = 0;
-            }
+            stop_at_a_wall();
             if (landed() || found(Test::kFloorOrCeiling)) {
                 speed_y = 0;
                 if (s.doing == Doing::kDizzyFalling) {  // landed
@@ -600,10 +571,7 @@ void Viking::resume_harmed(World& world) {
             if (found(Test::kDeadly) && deadly(world)) {
                 return;
             }
-            if ((input(world).pressed & key::kS) != 0 && act(world)) {
-                return;
-            }
-            return dizzy_after_acting(world);
+            return act_or(world, &Viking::dizzy_after_acting);
         case At::kDying:
             return dying(world);
         case At::kSinking:

@@ -98,8 +98,9 @@ std::expected<SoundData, std::string> load_sound_data(const assets::Archive& arc
     const std::size_t variant = classic ? 2 : 4;
     SoundData data;
     data.version = version;
-    auto driver = assets::load_entry(archive, classic ? 460 : 463);
-    auto effects = assets::load_entry(archive, 519 + variant);
+    // (The OPL3 driver, and the General MIDI one: the sixth and the ninth.)
+    auto driver = assets::load_entry(archive, assets::kFirstDriverEntry + (classic ? 5 : 8));
+    auto effects = assets::load_entry(archive, assets::kFirstSoundEffectsEntry + variant);
     if (!driver || !effects) {
         return std::unexpected{!driver ? driver.error() : effects.error()};
     }
@@ -107,7 +108,7 @@ std::expected<SoundData, std::string> load_sound_data(const assets::Archive& arc
         return std::unexpected{std::string{"the sound data: "} + std::string{assets::describe(error)}};
     };
     if (classic) {
-        auto bank = assets::load_entry(archive, 526);
+        auto bank = assets::load_entry(archive, assets::kFirstInstrumentBankEntry + variant);
         if (!bank) {
             return std::unexpected{bank.error()};
         }
@@ -133,7 +134,7 @@ std::expected<SoundData, std::string> load_sound_data(const assets::Archive& arc
     }
     data.effects = std::move(*sequences);
     if (!classic) {  // the effects the Modern sound remakes from the Classic sound's
-        auto classic_entry = assets::load_entry(archive, 519 + 2);
+        auto classic_entry = assets::load_entry(archive, assets::kFirstSoundEffectsEntry + 2);
         auto theirs = classic_entry ? assets::parse_xmidi(*classic_entry) : std::unexpected{assets::Error{}};
         if (theirs) {
             for (const Remade& row : kRemade) {

@@ -28,6 +28,12 @@ enum class Error : std::uint8_t {
 
 std::string_view describe(Error error) noexcept;
 
+// The 16-bit word at `at`, the low byte first. The bytes are there: the caller has seen to it.
+constexpr std::uint16_t u16le_at(std::span<const std::byte> bytes, std::size_t at) noexcept {
+    return static_cast<std::uint16_t>(std::to_integer<unsigned>(bytes[at]) |
+                                      (std::to_integer<unsigned>(bytes[at + 1]) << 8U));
+}
+
 // Bounds-checked little-endian reader over untrusted bytes. Every read either succeeds and advances,
 // or fails with Error::kOutOfBounds and leaves the position unchanged.
 class ByteReader {
