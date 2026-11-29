@@ -1,5 +1,4 @@
-// Tests for src/lvr/world.*: creating and removing entities and the active area, by hand and against the reference
-// engine's on random sequences.
+// Tests for src/lvr/world.*: creating and removing entities, the tick and the active area.
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -157,25 +156,6 @@ TEST_CASE("world: creator and created are unlinked when one goes") {
     world.remove(gun->slot);
     CHECK(shot->creator == kNobody);
 }
-
-// --- A level's rules ---
-
-namespace {
-
-class Still : public Entity {
-  public:
-    void update(World& /*world*/) override {}
-};
-
-struct Dice {
-    std::uint32_t seed;
-    int below(int limit) {
-        seed = (seed * 1664525U) + 1013904223U;
-        return static_cast<int>((seed >> 9U) % static_cast<std::uint32_t>(limit));
-    }
-};
-
-}  // namespace
 
 // --- The tick ---
 

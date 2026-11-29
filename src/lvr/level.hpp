@@ -119,7 +119,6 @@ struct Map {
 
 namespace placement_flag {
 inline constexpr std::uint16_t kFacingLeft = 0x0040;
-inline constexpr std::uint16_t kFlippedVertically = 0x0080;
 inline constexpr std::uint16_t kCreatedAgainAtOnce = 0x0100;  // when removed while its placement is in the view
 inline constexpr std::uint16_t kAlwaysActive = 0x0800;        // created at the start, never leaves
 }  // namespace placement_flag
@@ -180,7 +179,6 @@ struct Level {
     std::uint16_t palette_animations_running = 0;  // bit i: animation i runs
     std::vector<assets::IndexedImage> tileset;     // 8 x 8 tiles
     std::vector<assets::Metatile> metatiles;       // a cell's picture: 2 x 2 tiles
-    std::optional<assets::IndexedImage> picture;   // a scene without a map: its screen
 };
 
 // The scenes of assets::kScenes that are cutscenes: worlds with entities. The others (the logos, the title) are

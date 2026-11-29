@@ -1,4 +1,4 @@
-// Tests for src/input/input.*: the actions, the original's keys and joystick, a keys file, Remaster rules' controls,
+// Tests for src/input/input.*: the actions, the original's keys and joystick, Remaster rules' controls,
 // a gamepad's reading, and the characters keys type.
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -78,27 +78,6 @@ TEST_CASE("input: the original's default keys and joystick") {
     const PadActions read = read_pad(original, reading, false);
     CHECK(game_bits(read.held) == 0x0100);
     CHECK(read.walk == 1);
-}
-
-TEST_CASE("input: a keys file rebinds, adds and unbinds keys") {
-    auto keys = parse_bindings(
-        "# my keys\n"
-        "\n"
-        "Right Shift = ability-f\n"
-        "  W = up , ability-f  \r\n"
-        "Space = none\n"
-        "Z = zoom-out\n",
-        original_controls());
-    REQUIRE(keys);
-    CHECK(key_word(*keys, "Right Shift") == 0x8000);
-    CHECK(key_word(*keys, "W") == 0x8800);
-    CHECK(key_word(*keys, "Space") == 0);
-    CHECK(key_word(*keys, "F") == 0x8000);  // the rest stays
-    CHECK(key_actions(*keys, "Z") == bit(Action::kZoomOut));
-
-    CHECK(parse_bindings("W up\n", {}).error() == "line 1: expected 'KEY = action'");
-    CHECK(parse_bindings("\n = up\n", {}).error() == "line 2: expected 'KEY = action'");
-    CHECK(parse_bindings("W = jump\n", {}).error() == "line 1: unknown action 'jump'");
 }
 
 TEST_CASE("input: Remaster rules' default controls") {

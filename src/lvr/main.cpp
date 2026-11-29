@@ -47,7 +47,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -59,7 +58,6 @@
 #include <optional>
 #include <print>
 #include <source_location>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -548,8 +546,6 @@ struct Window {
 // Remaster rules: the player's controls and settings, the menu, Remaster's own keys and buttons, walking as fast as a
 // stick is pushed.
 Go run(Window& in, Place& place) {
-    using input::Action;
-    using input::bit;
     const auto failed = [] {
         return Go{.to = Go::To::kDone, .why = {}, .failed = true, .host = false, .level = 0, .page = false};
     };

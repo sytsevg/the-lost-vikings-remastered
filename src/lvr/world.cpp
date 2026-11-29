@@ -680,13 +680,6 @@ void World::speak_at_point(std::uint16_t colour, int number, int anchor, int x, 
     clear_text();
 }
 
-void World::speak_at_cell(std::uint16_t colour, int number, int anchor, int column, int row) {
-    colour_boxes(colour);
-    say_at_cell(number, anchor, column, row);
-    wait_for_key();
-    clear_text();
-}
-
 bool World::show_lines(const StepInput& input) {
     while (next_line < lines.size()) {
         // The Vikings being played are shown, whatever their blink was at.

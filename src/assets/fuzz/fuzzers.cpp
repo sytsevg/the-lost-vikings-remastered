@@ -120,9 +120,6 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
             (void)lvr::assets::format_instruction(*instruction);
         }
     }
-    const auto split = std::min<std::size_t>(size, 32);
-    (void)lvr::assets::parse_engine_tables(as_input(data, split), as_input(data + split, size - split),
-                                           as_input(data, std::min<std::size_t>(size, 256)), as_input(data, size));
     const std::array<std::uint16_t, 2> entries{0, 3};
     (void)lvr::assets::trace_code(input, entries);
     const auto database = lvr::assets::parse_object_database(as_input(data, size));

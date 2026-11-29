@@ -456,7 +456,6 @@ class World : public WorldState {
     void clear_text() { say({.kind = Line::Kind::kClear}); }
     // One spoken line: the box in the speaker's colour, held until a key is pressed, then cleared.
     void speak_at_point(std::uint16_t colour, int number, int anchor, int x, int y);
-    void speak_at_cell(std::uint16_t colour, int number, int anchor, int column, int row);
     // The lines not shown yet, up to the next wait for a key. True when the conversation holds the game.
     bool show_lines(const StepInput& input);
     // Online, at a tick's start: each player's own lines (Aside) shown up to the next wait for his key, which his

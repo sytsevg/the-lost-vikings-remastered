@@ -280,7 +280,6 @@ class Play {
     void zoom_back(int player, std::array<int, 2> zoom);
     // A player's chosen view, for the next scene's start (a step's input says it too: StepInput).
     void choose_view(int player, std::array<int, 2> zoom) { state_.views.at(static_cast<std::size_t>(player)) = zoom; }
-    const PlayState& state() const noexcept { return state_; }
     // The play's state written out (the world, World::save, then its PlayState) into `buffer`, and its 64-bit FNV-1a:
     // what two machines compare to find one out of step, and the sync test compares.
     std::uint64_t state_hash(std::vector<std::uint8_t>& buffer) const;
@@ -355,10 +354,6 @@ class Play {
     // Whether the scene in `slot` is played from a recording; the recording then. The title's demos replace the
     // slot with the level they show.
     void start_demo(int& slot);
-    void start_demo(const int& slot) {
-        int same = slot;
-        start_demo(same);
-    }
     // The scene fades out, the next is loaded and runs its first tick, and fades in. Returns the refreshes.
     int change_scene(const std::function<void()>& picture);
 

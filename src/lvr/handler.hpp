@@ -21,7 +21,6 @@ class InputHandler {
 
     // The menu changed the controls.
     void set_controls(input::Controls controls) { controls_ = std::move(controls); }
-    const input::Controls& controls() const noexcept { return controls_; }
 
     // What a key or a button asks of the window besides the game's keys.
     enum class Asks : std::uint8_t { kNothing, kMenu };

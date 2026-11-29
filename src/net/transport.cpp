@@ -192,7 +192,6 @@ struct SdlTransport::Inner {
     std::vector<Peer> peers;  // the host's guests; a guest's one, the host
     int next_number = 1;
     std::mt19937 tokens{std::random_device{}()};
-    int loss = 0;                      // tests: the datagrams lost, in percent
     std::uint64_t patience = kSilent;  // how long a silent peer is waited for
 
     Inner() = default;
@@ -565,7 +564,6 @@ bool SdlTransport::fast_link(int peer) const {
 
 void SdlTransport::simulate_cut() {
     const std::scoped_lock held{inner_->lock};
-    inner_->loss = 100;
     if (inner_->datagrams != nullptr) {
         NET_SimulateDatagramPacketLoss(inner_->datagrams, 100);
     }
@@ -583,7 +581,6 @@ void SdlTransport::set_patience(std::uint64_t ms) {
 
 void SdlTransport::simulate_loss(int percent) {
     const std::scoped_lock held{inner_->lock};
-    inner_->loss = percent;
     if (inner_->datagrams != nullptr) {
         NET_SimulateDatagramPacketLoss(inner_->datagrams, percent);
     }

@@ -188,10 +188,8 @@ Level make_cutscene(const assets::SceneData& data, const std::array<assets::Viki
     level.name = std::string{data.info.name};
     level.palette = data.palette;
     fill_from_header(level, data.header, starts);
-    if (data.map) {
+    if (data.map) {  // (a scene without one is a picture: Play loads it)
         fill_from_map(level, *data.map);
-    } else {
-        level.picture = data.image;
     }
     return level;
 }

@@ -8,7 +8,6 @@
 #include <string_view>
 
 #include "lvr/dialogue.hpp"
-#include "lvr/enemies.hpp"
 #include "lvr/hits.hpp"
 #include "lvr/kinds.hpp"
 #include "lvr/world.hpp"

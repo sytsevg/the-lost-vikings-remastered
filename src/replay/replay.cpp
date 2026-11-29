@@ -137,37 +137,4 @@ std::expected<Replay, std::string> load_replay(const std::filesystem::path& path
         [&path](const std::string& error) { return std::format("{}: {}", path.string(), error); });
 }
 
-std::string format_replay(const Replay& replay) {
-    std::string text = std::format("slot {}\nsteps {}\n", replay.slot, replay.steps.size());
-    const auto range = [](std::size_t first, std::size_t last) {
-        return first == last ? std::format("{}", first) : std::format("{}-{}", first, last);
-    };
-    for (std::size_t step = 0; step < replay.steps.size();) {
-        std::size_t last = step;
-        while (last + 1 < replay.steps.size() && replay.steps[last + 1].keyboard == replay.steps[step].keyboard) {
-            ++last;
-        }
-        if (replay.steps[step].keyboard != 0) {
-            text += std::format("key {} 0x{:04x}\n", range(step, last), replay.steps[step].keyboard);
-        }
-        step = last + 1;
-    }
-    for (std::size_t step = 0; step < replay.steps.size(); ++step) {
-        for (const std::uint8_t scancode : replay.steps[step].held) {
-            text += std::format("held {} 0x{:02x}\n", step, scancode);
-        }
-    }
-    for (std::size_t step = 0; step < replay.steps.size(); ++step) {
-        if (const std::optional<std::uint16_t> typed = replay.steps[step].typed; typed) {
-            text += std::format("typed {} 0x{:02x}\n", step, *typed);
-        }
-    }
-    for (std::size_t step = 0; step < replay.steps.size(); ++step) {
-        if (const auto& place = replay.steps[step].place; place) {
-            text += std::format("place {} {} {}\n", step, (*place)[0], (*place)[1]);
-        }
-    }
-    return text;
-}
-
 }  // namespace lvr::replay

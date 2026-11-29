@@ -102,7 +102,6 @@ class LevelStart : public Entity {
                 return;
         }
     }
-    void outside_active_area(World& world) override { world.remove(slot); }
 
   private:
     enum class State : std::uint8_t { kBegin, kArriving, kOpening, kFirstLevel, kBanter, kSecondPart, kThirdPart };

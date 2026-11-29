@@ -1,9 +1,8 @@
 #pragma once
 
-// The pixel-match harness (ADR-0017): two engines play the same replay, and what each
-// shows is compared refresh by refresh: the Classic picture (320 x 240 palette indices), its palette, and what the
-// game asked of the sound. The first refresh that differs ends the run; each side's summary of its entities helps
-// to find why.
+// The pixel-match harness (ADR-0017): what the engine shows playing a replay, refresh by refresh: the Classic
+// picture (320 x 240 palette indices), its palette, and what the game asked of the sound. A run is kept as a hash
+// per refresh (a golden), and a later run compared with it.
 
 #include <cstddef>
 #include <cstdint>
@@ -40,8 +39,6 @@ struct Sound {
     bool operator==(const Sound&) const = default;
 };
 
-std::string describe(const Sound& sound);
-
 // What an engine shows in one refresh of the display (59.71 Hz).
 struct Refresh {
     std::vector<std::uint8_t> pixels;  // kWidth x kHeight palette indices, row by row
@@ -72,31 +69,6 @@ class Player {
     virtual std::string entities() = 0;
 };
 
-struct Difference {
-    std::size_t refresh = 0;  // counted from 0
-    bool picture = false;     // the pixels differ ...
-    std::size_t pixels = 0;   // ... this many
-    bool palette = false;
-    bool sounds = false;
-    bool length = false;  // one side ended, or stopped with an error
-    std::string error;    // that side's error
-    // What each side showed there (empty if it had ended), and its entities.
-    std::optional<Refresh> first;
-    std::optional<Refresh> second;
-    std::string first_entities;
-    std::string second_entities;
-};
-
-struct Result {
-    std::size_t refreshes = 0;  // that matched
-    std::optional<Difference> difference;
-
-    bool matched() const noexcept { return !difference.has_value(); }
-};
-
-// Plays both to the end of the replay, or to the first refresh that differs.
-Result compare(Player& first, Player& second);
-
 // --- Goldens: a run kept as a hash per refresh, to compare against when the engine that made it is gone ---
 
 // Plays to the end of the replay: every refresh's hash.
@@ -111,11 +83,5 @@ std::expected<std::vector<std::uint32_t>, std::string> parse_golden(std::string_
 // The first refresh at which two recordings differ (their length included); nullopt if they are the same.
 std::optional<std::size_t> first_difference(const std::vector<std::uint32_t>& first,
                                             const std::vector<std::uint32_t>& second) noexcept;
-
-// What differs between two refreshes, in words: for the report.
-std::string describe(const Difference& difference);
-
-// The pixels that differ, for a picture: 0 where they are the same, 1 where they differ.
-std::vector<std::uint8_t> difference_mask(const Refresh& first, const Refresh& second);
 
 }  // namespace lvr::replay

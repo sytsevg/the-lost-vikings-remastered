@@ -15,52 +15,7 @@ void add(std::uint64_t& value, std::uint8_t byte) noexcept {
     value = (value ^ byte) * kFnvPrime;
 }
 
-std::size_t differing_pixels(const Refresh& first, const Refresh& second) {
-    std::size_t count = first.pixels.size() > second.pixels.size() ? first.pixels.size() - second.pixels.size()
-                                                                   : second.pixels.size() - first.pixels.size();
-    for (std::size_t i = 0; i < std::min(first.pixels.size(), second.pixels.size()); ++i) {
-        count += first.pixels[i] != second.pixels[i] ? 1 : 0;
-    }
-    return count;
-}
-
-std::string sounds_text(const std::optional<Refresh>& refresh) {
-    if (!refresh) {
-        return "(ended)";
-    }
-    if (refresh->sounds.empty()) {
-        return "(none)";
-    }
-    std::string text;
-    for (const Sound& sound : refresh->sounds) {
-        text += (text.empty() ? "" : ", ") + describe(sound);
-    }
-    return text;
-}
-
 }  // namespace
-
-std::string describe(const Sound& sound) {
-    switch (sound.kind) {
-        case Sound::Kind::kEffect:
-            return std::format("effect {}", sound.value);
-        case Sound::Kind::kStopEffect:
-            return std::format("stop effect {}", sound.value);
-        case Sound::Kind::kMusicAction:
-            return std::format("music action {} tune {}", sound.value, sound.tune);
-        case Sound::Kind::kRestartMusic:
-            return "restart music";
-        case Sound::Kind::kFadeMusic:
-            return "fade music";
-        case Sound::Kind::kStopAll:
-            return std::format("stop all ({})", sound.value);
-        case Sound::Kind::kEffectsOn:
-            return std::format("effects {}", sound.value != 0 ? "on" : "off");
-        case Sound::Kind::kMusicOn:
-            return std::format("music {}", sound.value != 0 ? "on" : "off");
-    }
-    return "?";
-}
 
 std::uint32_t hash(const Refresh& refresh) noexcept {
     std::uint64_t value = kFnvOffset;
@@ -79,44 +34,6 @@ std::uint32_t hash(const Refresh& refresh) noexcept {
         add(value, sound.tune);
     }
     return static_cast<std::uint32_t>(value ^ (value >> 32U));
-}
-
-Result compare(Player& first, Player& second) {
-    Result result;
-    while (true) {
-        auto a = first.next();
-        auto b = second.next();
-        if (a && b && !*a && !*b) {
-            return result;  // both ended
-        }
-        Difference difference;
-        difference.refresh = result.refreshes;
-        if (!a || !b) {
-            difference.length = true;
-            difference.error = !a ? "first: " + a.error() : "second: " + b.error();
-        } else if (!*a || !*b) {
-            difference.length = true;
-        } else {
-            difference.pixels = differing_pixels(**a, **b);
-            difference.picture = difference.pixels != 0;
-            difference.palette = (*a)->palette != (*b)->palette;
-            difference.sounds = (*a)->sounds != (*b)->sounds;
-        }
-        if (!difference.length && !difference.picture && !difference.palette && !difference.sounds) {
-            ++result.refreshes;
-            continue;
-        }
-        if (a && *a) {
-            difference.first = std::move(**a);
-        }
-        if (b && *b) {
-            difference.second = std::move(**b);
-        }
-        difference.first_entities = first.entities();
-        difference.second_entities = second.entities();
-        result.difference = std::move(difference);
-        return result;
-    }
 }
 
 std::expected<std::vector<std::uint32_t>, std::string> record(Player& player) {
@@ -192,35 +109,6 @@ std::optional<std::size_t> first_difference(const std::vector<std::uint32_t>& fi
         }
     }
     return first.size() == second.size() ? std::nullopt : std::optional{shared};
-}
-
-std::string describe(const Difference& difference) {
-    std::string text = std::format("refresh {}:", difference.refresh);
-    if (difference.length) {
-        text += !difference.error.empty()
-                    ? " stopped, " + difference.error
-                    : std::format(" the {} ended, the other goes on", difference.first ? "second" : "first");
-    }
-    if (difference.picture) {
-        text += std::format(" {} pixels differ;", difference.pixels);
-    }
-    if (difference.palette) {
-        text += " the palettes differ;";
-    }
-    if (difference.sounds) {
-        text +=
-            std::format(" sounds: first {}, second {};", sounds_text(difference.first), sounds_text(difference.second));
-    }
-    return text;
-}
-
-std::vector<std::uint8_t> difference_mask(const Refresh& first, const Refresh& second) {
-    std::vector<std::uint8_t> mask(kWidth * kHeight, 0);
-    for (std::size_t i = 0; i < mask.size(); ++i) {
-        const bool same = i < first.pixels.size() && i < second.pixels.size() && first.pixels[i] == second.pixels[i];
-        mask[i] = same ? 0 : 1;
-    }
-    return mask;
 }
 
 }  // namespace lvr::replay

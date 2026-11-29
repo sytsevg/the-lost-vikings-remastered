@@ -230,10 +230,9 @@ TEST_CASE("level: built from a decoded level") {
     CHECK(level.palette.at(1) == assets::Rgb{1, 2, 3});
     CHECK(level.tileset.size() == 4);
     CHECK(level.metatiles.size() == 2);
-    CHECK_FALSE(level.picture);
 }
 
-TEST_CASE("cutscene: with a map, or as one picture") {
+TEST_CASE("cutscene: with a map, or without one") {
     assets::SceneData data;
     data.info = assets::SceneInfo{.name = "galaxy", .header_entry = 402, .description = "galaxy"};
     data.header.start_mode = assets::start_mode::kScene;
@@ -247,14 +246,11 @@ TEST_CASE("cutscene: with a map, or as one picture") {
     CHECK(galaxy.map.height == 2);
     CHECK(galaxy.start.size() == 1);
     CHECK_FALSE(galaxy.hud);
-    CHECK_FALSE(galaxy.picture);
 
     data.map.reset();
     data.image = assets::make_image(320, 240);
     const Level starfield = make_cutscene(data, sample_starts());
     CHECK(starfield.map.cells.empty());
-    REQUIRE(starfield.picture);
-    CHECK(starfield.picture->width == 320);
 }
 
 TEST_CASE("real data: every level builds; its tile types and placements", "[real-data]") {
@@ -340,7 +336,7 @@ TEST_CASE("real data: every cutscene builds", "[real-data]") {
         const Level cutscene = make_cutscene(*data, *starts);
         CAPTURE(cutscene.name);
         CHECK(cutscene.number == 0);
-        CHECK(cutscene.map.cells.empty() == cutscene.picture.has_value());
+        CHECK(cutscene.map.cells.empty() == !data->map.has_value());
         // The village's intro and ending are played with the Vikings; the others start with one entity.
         const bool vikings = cutscene.name == "home-intro" || cutscene.name == "home-ending";
         CHECK(cutscene.start.size() == (vikings ? 3U : 1U));

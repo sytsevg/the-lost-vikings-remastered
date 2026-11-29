@@ -258,7 +258,6 @@ class Tomator : public Entity {
                 return {};
         }
     }
-    void outside_active_area(World& world) override { world.remove(slot); }
 
   private:
     enum class At : std::uint8_t {
@@ -812,7 +811,6 @@ class TomatorPart : public Entity {
         }
         world.animate(*this);
     }
-    void outside_active_area(World& world) override { world.remove(slot); }
 
   private:
     static constexpr int kHisSlot = 3;
@@ -860,7 +858,6 @@ class ForceField : public Entity {
     Looks looks_for() const override {
         return s.state == State::kUp ? Looks{touching_one_of_the_vikings_class()} : Looks{};
     }
-    void outside_active_area(World& world) override { world.remove(slot); }
 
   private:
     enum class State : std::uint8_t { kStart, kUp, kGoing };
@@ -974,7 +971,6 @@ class TomatorShot : public Entity {
                 return {};
         }
     }
-    void outside_active_area(World& world) override { world.remove(slot); }
 
   private:
     enum class State : std::uint8_t { kStart, kRising, kComingDown, kRollingFalling, kRolling, kStraight, kEnding };
@@ -1137,7 +1133,6 @@ class AirLock : public Entity {
         world.animate(*this);
     }
     Looks looks_for() const override { return s.state == State::kOpen ? Looks{touching_an_enemy()} : Looks{}; }
-    void outside_active_area(World& world) override { world.remove(slot); }
 
   private:
     enum class State : std::uint8_t { kStart, kShut, kOpening, kOpen, kAfter, kDone };

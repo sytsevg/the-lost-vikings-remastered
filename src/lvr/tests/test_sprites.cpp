@@ -12,7 +12,6 @@
 #include "assets/assets.hpp"
 #include "assets/objects.hpp"
 #include "lvr/sprites.hpp"
-#include "replay/replay.hpp"
 
 using namespace lvr;
 

@@ -110,12 +110,8 @@ struct Release {
     ExeRange frame_offsets{};   // ds:871C, animation opcode 17 (docs/original/animation.md)
     ExeRange piece_sizes{};     // cs:32D7, animation opcode 15: 4 words, then code the original reads as data
     ExeRange slope_heights{};   // ds:897C, 16 x 16 bytes (docs/original/terrain.md)
-    ExeRange type_lists{};      // ds:94CC, the tile-type lists the tile tests take (docs/original/terrain.md)
     ExeRange passwords{};       // ds:85A5, 4 bytes per level, bit 7 set (opcodes D2/D3)
-    ExeRange initial_data{};    // ds:0000-2E7F as the game starts: the part of ds the simulation mirrors
     ExeRange slots{};           // ds:940C: the 48 slots' header entries, then their object databases (ds:946C)
-    ExeRange trash{};           // ds:8592, by item: non-zero if the trash can takes it (the inventory, 0000:1F93)
-    ExeRange header18{};        // ds:853E / 8544: 6 bytes each, by header word 0x18 (0000:1397)
 };
 
 // Releases the game and lv-export accept (docs/formats/releases.md).
@@ -129,13 +125,8 @@ inline constexpr std::array kKnownReleases{
             .frame_offsets = {.offset = 0x200 + (0x184E * 16) + 0x871C, .size = 0x20},
             .piece_sizes = {.offset = 0x200 + 0x32D7, .size = 0x200},
             .slope_heights = {.offset = 0x200 + (0x184E * 16) + 0x897C, .size = 0x100},
-            .type_lists = {.offset = 0x200 + (0x184E * 16) + 0x94CC, .size = 0x94},
             .passwords = {.offset = 0x200 + (0x184E * 16) + 0x85A5, .size = 0x94},
-            .initial_data = {.offset = 0x200 + (0x184E * 16), .size = 0x2E80},
-            .slots = {.offset = 0x200 + (0x184E * 16) + 0x940C, .size = 0xC0},
-            // 19 items, then the passwords, which the original reads for a higher item number all the same
-            .trash = {.offset = 0x200 + (0x184E * 16) + 0x8592, .size = 0x40},
-            .header18 = {.offset = 0x200 + (0x184E * 16) + 0x853E, .size = 12}},
+            .slots = {.offset = 0x200 + (0x184E * 16) + 0x940C, .size = 0xC0}},
 };
 
 // fnv1a64 of DATA.DAT with the config entry's bytes left out, so the sound settings don't change it.

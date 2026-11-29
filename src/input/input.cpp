@@ -91,15 +91,6 @@ constexpr float kHalfWay = 0.5F;
 constexpr float kDeadZone = 0.2F;
 constexpr float kFullWalk = 0.9F;
 
-std::string_view trim(std::string_view text) {
-    const auto first = text.find_first_not_of(" \t\r");
-    if (first == std::string_view::npos) {
-        return {};
-    }
-    const auto last = text.find_last_not_of(" \t\r");
-    return text.substr(first, last - first + 1);
-}
-
 using Table = std::array<std::vector<std::string>, kActionCount>;
 
 void add(Table& table, Action action, std::initializer_list<std::string_view> names) {
@@ -230,46 +221,6 @@ Controls remaster_controls() {
     add(c.pad, Action::kZoomIn, {"righty+"});
     add(c.pad, Action::kMinimap, {"rightstick"});
     return c;
-}
-
-std::expected<Controls, std::string> parse_bindings(std::string_view text, Controls base) {
-    int number = 0;
-    while (!text.empty()) {
-        ++number;
-        const auto end = text.find('\n');
-        const std::string_view line = trim(text.substr(0, end));
-        text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
-        if (line.empty() || line.front() == '#') {
-            continue;
-        }
-        const auto equals = line.find('=');
-        const std::string_view key = trim(line.substr(0, equals));
-        if (equals == std::string_view::npos || key.empty()) {
-            return std::unexpected{std::format("line {}: expected 'KEY = action'", number)};
-        }
-        Actions actions = 0;
-        std::string_view names = line.substr(equals + 1);
-        while (true) {
-            const auto comma = names.find(',');
-            const std::string_view name = trim(names.substr(0, comma));
-            if (const auto action = action_named(name)) {
-                actions |= bit(*action);
-            } else if (name != "none") {
-                return std::unexpected{std::format("line {}: unknown action '{}'", number, name)};
-            }
-            if (comma == std::string_view::npos) {
-                break;
-            }
-            names = names.substr(comma + 1);
-        }
-        unbind(base.keys, key);
-        for (std::size_t action = 0; action < kActionCount; ++action) {
-            if ((actions & (Actions{1} << action)) != 0) {
-                base.keys.at(action).emplace_back(key);
-            }
-        }
-    }
-    return base;
 }
 
 Actions key_actions(const Controls& controls, std::string_view key) {

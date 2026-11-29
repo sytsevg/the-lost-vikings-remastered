@@ -49,7 +49,4 @@ struct Replay {
 std::expected<Replay, std::string> parse_replay(std::string_view text);
 std::expected<Replay, std::string> load_replay(const std::filesystem::path& path);
 
-// The text of a replay: runs of steps with the same keyboard word as one `key` line per bit pattern.
-std::string format_replay(const Replay& replay);
-
 }  // namespace lvr::replay

@@ -332,10 +332,36 @@ SpriteSheet sprite_sheet(std::span<const assets::SpriteFrame> frames) {
 
 // --- Exporting ---
 
+// Each slot's header entry (ds:940C) and, 48 words on, its object database (ds:946C; 0xffff: keep the loaded one).
+struct SlotTables {
+    static constexpr std::size_t kSlots = 48;
+    std::array<std::uint16_t, kSlots> headers{};
+    std::array<std::uint16_t, kSlots> databases{};
+};
+
+std::expected<SlotTables, std::string> load_slot_tables(std::span<const std::byte> exe,
+                                                        const assets::Release& release) {
+    const assets::ExeRange range = release.slots;
+    if (range.offset > exe.size() || range.size > exe.size() - range.offset || range.size < 4 * SlotTables::kSlots) {
+        return std::unexpected{std::format("{}: the slot tables are past the end of the file", assets::kExeName)};
+    }
+    const auto slots = exe.subspan(range.offset, range.size);
+    const auto word = [slots](std::size_t i) {
+        return static_cast<std::uint16_t>(std::to_integer<unsigned>(slots[2 * i]) |
+                                          (std::to_integer<unsigned>(slots[(2 * i) + 1]) << 8U));
+    };
+    SlotTables tables;
+    for (std::size_t i = 0; i < SlotTables::kSlots; ++i) {
+        tables.headers.at(i) = word(i);
+        tables.databases.at(i) = word(i + SlotTables::kSlots);
+    }
+    return tables;
+}
+
 // What the level dump needs besides the level: the EXE's tables and the game's font.
 struct DumpContext {
     const assets::GameFiles* files = nullptr;
-    assets::EngineTables tables;
+    SlotTables tables;
     std::array<assets::VikingStartTable, 3> starts{};
     std::vector<assets::IndexedImage> font;
     fs::path dir;  // <output>/levels
@@ -366,12 +392,12 @@ PlacementJson placement_json(std::size_t index, const Placement& placement, cons
 std::expected<void, std::string> export_level_dump(const DumpContext& context, const Level& level,
                                                    const assets::LevelHeader& header, LevelSources sources,
                                                    const assets::IndexedImage& map_image, std::string_view prefix) {
-    const auto slot = std::ranges::find(context.tables.slot_headers, sources.header);
-    if (slot == context.tables.slot_headers.end()) {
+    const auto slot = std::ranges::find(context.tables.headers, sources.header);
+    if (slot == context.tables.headers.end()) {
         return std::unexpected{std::format("no slot has header entry {}", sources.header)};
     }
-    const auto slot_number = static_cast<std::uint16_t>(slot - context.tables.slot_headers.begin());
-    sources.object_db = context.tables.slot_databases.at(slot_number);
+    const auto slot_number = static_cast<std::uint16_t>(slot - context.tables.headers.begin());
+    sources.object_db = context.tables.databases.at(slot_number);
     sources.palettes = header.palettes;
     std::optional<assets::ObjectDatabase> database;
     if (sources.object_db != assets::kNoEntry) {
@@ -731,7 +757,7 @@ int cmd_assets(const fs::path& original_dir, const fs::path& output_dir) {
     }
     const assets::Archive& archive = files->archive();
     const std::string_view release = files->release().name;
-    auto tables = assets::load_engine_tables(files->exe(), files->release());
+    auto tables = load_slot_tables(files->exe(), files->release());
     auto starts = assets::load_viking_starts(files->exe(), files->release());
     auto font = assets::load_sprites(archive, 2);  // the game's font
     const auto levels_dir = make_dir(output_dir / "levels");
@@ -743,11 +769,8 @@ int cmd_assets(const fs::path& original_dir, const fs::path& output_dir) {
     for (assets::SpriteFrame& frame : font->frames) {
         glyphs.push_back(std::move(frame.image));
     }
-    const DumpContext context{.files = &*files,
-                              .tables = std::move(*tables),
-                              .starts = *starts,
-                              .font = std::move(glyphs),
-                              .dir = *levels_dir};
+    const DumpContext context{
+        .files = &*files, .tables = *tables, .starts = *starts, .font = std::move(glyphs), .dir = *levels_dir};
     for (const assets::LevelInfo& info : assets::kLevels) {
         const auto level = assets::load_level(archive, info);
         if (!level) {

@@ -62,31 +62,6 @@ IndexedImage stack(const IndexedImage& top, const IndexedImage& bottom) {
     return out;
 }
 
-// Both sprite lists of a level or scene header.
-struct HeaderSprites {
-    std::vector<SpriteSet> sprite_sets;
-    std::vector<SpriteSet> packed_sets;
-};
-
-std::expected<HeaderSprites, std::string> load_header_sprites(const Archive& archive, const LevelHeader& header) {
-    HeaderSprites out;
-    for (const SpriteSetRef& ref : header.sprite_sets) {
-        auto set = load_sprites(archive, ref.entry);
-        if (!set) {
-            return std::unexpected{set.error()};
-        }
-        out.sprite_sets.push_back(std::move(*set));
-    }
-    for (const PackedSetRef& ref : header.packed_sets) {
-        auto set = load_sprites(archive, ref.entry);
-        if (!set) {
-            return std::unexpected{set.error()};
-        }
-        out.packed_sets.push_back(std::move(*set));
-    }
-    return out;
-}
-
 }  // namespace
 
 // --- The original files ---
@@ -248,17 +223,10 @@ std::expected<LevelData, std::string> load_level(const Archive& archive, const L
     }
     auto palette = load_palette(archive, header->palettes);
     auto map = load_tiled_map(archive, *header);
-    auto sprites = load_header_sprites(archive, *header);
-    if (!palette || !map || !sprites) {
-        return std::unexpected{std::format("level {}: {}", info.number,
-                                           !palette ? palette.error() : (!map ? map.error() : sprites.error()))};
+    if (!palette || !map) {
+        return std::unexpected{std::format("level {}: {}", info.number, !palette ? palette.error() : map.error())};
     }
-    return LevelData{.info = info,
-                     .header = std::move(*header),
-                     .palette = *palette,
-                     .map = std::move(*map),
-                     .sprite_sets = std::move(sprites->sprite_sets),
-                     .packed_sets = std::move(sprites->packed_sets)};
+    return LevelData{.info = info, .header = std::move(*header), .palette = *palette, .map = std::move(*map)};
 }
 
 std::expected<SceneData, std::string> load_scene(const Archive& archive, const SceneInfo& info) {
@@ -270,17 +238,10 @@ std::expected<SceneData, std::string> load_scene(const Archive& archive, const S
         return fail(header.error());
     }
     auto palette = load_palette(archive, header->palettes);
-    auto sprites = load_header_sprites(archive, *header);
-    if (!palette || !sprites) {
-        return fail(!palette ? palette.error() : sprites.error());
+    if (!palette) {
+        return fail(palette.error());
     }
-    SceneData scene{.info = info,
-                    .header = std::move(*header),
-                    .palette = *palette,
-                    .map = std::nullopt,
-                    .image = {},
-                    .sprite_sets = std::move(sprites->sprite_sets),
-                    .packed_sets = std::move(sprites->packed_sets)};
+    SceneData scene{.info = info, .header = std::move(*header), .palette = *palette, .map = std::nullopt, .image = {}};
     if (scene.header.is_tiled()) {
         auto map = load_tiled_map(archive, scene.header);
         if (!map) {

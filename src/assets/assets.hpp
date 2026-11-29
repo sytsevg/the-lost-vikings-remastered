@@ -114,8 +114,6 @@ struct LevelData {
     LevelHeader header;
     Palette palette;
     TiledMap map;
-    std::vector<SpriteSet> sprite_sets;  // the header's sprite sets, in its order
-    std::vector<SpriteSet> packed_sets;  // the header's packed sets, in its order
 };
 
 std::expected<LevelData, std::string> load_level(const Archive& archive, const LevelInfo& info);
@@ -127,8 +125,6 @@ struct SceneData {
     std::optional<TiledMap> map;  // tiled scenes only
     // The whole scene: the rendered map, or for image scenes the screen image with its HUD-area part below.
     IndexedImage image;
-    std::vector<SpriteSet> sprite_sets;
-    std::vector<SpriteSet> packed_sets;
 };
 
 std::expected<SceneData, std::string> load_scene(const Archive& archive, const SceneInfo& info);

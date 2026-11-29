@@ -130,9 +130,9 @@ constexpr std::uint8_t kCellAttributes = 3;
 
 // Entries: 0 config, 1 a 344x1 screen image (stored), 2 the font (catalogued sprites, all transparent), 3 a
 // 16-colour palette, 4 a tileset of two tiles, 5 its mask, 6 one metatile, 7 a level header, 8 its 2x1 map,
-// 9 an image-scene header, 10 a header with a sprite set the catalogue doesn't know.
+// 9 an image-scene header.
 std::vector<std::byte> small_game() {
-    std::vector<std::vector<std::byte>> entries(11);
+    std::vector<std::vector<std::byte>> entries(10);
     entries[0] = {std::byte{'C'}, std::byte{'F'}, std::byte{'G'}};
     entries[1] = {std::byte{86}, std::byte{0}};  // plane size: 4 x 86 = 344 pixels, one row
     entries[1].resize(2 + 344, std::byte{7});
@@ -151,8 +151,6 @@ std::vector<std::byte> small_game() {
     put_u16(entries[8], kCellAttributes << 9U);  // metatile 0 with attributes
     put_u16(entries[8], 0);
     entries[9] = level_header({.map = 1, .palette = 3});
-    entries[10] =
-        level_header({.width = 2, .height = 1, .map = 8, .tileset = 4, .metatiles = 6, .palette = 3, .sprite_set = 3});
     return make_data_dat(entries);
 }
 
@@ -186,7 +184,7 @@ TEST_CASE("game files: both files are needed, found in any letter case, and must
 
 // --- Building blocks, on a hand-made DATA.DAT ---
 
-TEST_CASE("level: header, palette, map and sprite sets come together") {
+TEST_CASE("level: header, palette and map come together") {
     const auto data = small_game();
     const auto archive = Archive::parse(data);
     REQUIRE(archive.has_value());
@@ -199,10 +197,6 @@ TEST_CASE("level: header, palette, map and sprite sets come together") {
     REQUIRE(level->map.image.width == 32);
     CHECK(level->map.image.height == 16);
     CHECK(std::ranges::all_of(level->map.image.pixels, [](std::uint8_t p) { return p == kTileColour; }));
-    REQUIRE(level->sprite_sets.size() == 1);
-    CHECK(level->sprite_sets[0].info.name == "font");
-    CHECK(level->sprite_sets[0].frames.size() == 80);
-    CHECK(level->packed_sets.empty());
 }
 
 TEST_CASE("scenes: tiled ones render their map, image ones stack the HUD-area image below") {
@@ -241,9 +235,6 @@ TEST_CASE("errors name the level, scene, image or entry that failed") {
     const auto data = small_game();
     const auto archive = Archive::parse(data);
     REQUIRE(archive.has_value());
-    const auto uncatalogued = lvr::assets::load_level(*archive, level_row(9, 10));
-    REQUIRE_FALSE(uncatalogued.has_value());
-    CHECK(uncatalogued.error() == "level 9: sprite entry 3 is not in the sprite catalogue");
     CHECK(lvr::assets::load_level(*archive, level_row(9, 99)).error() == "level 9: entry 99: entry index out of range");
     CHECK(lvr::assets::load_scene(*archive, scene_row("x", 99)).error() ==
           "scene x: entry 99: entry index out of range");
@@ -284,8 +275,6 @@ TEST_CASE("real data: every level, scene and image loads", "[real-data]") {
         if (info.number == 1) {
             // The same reference value as the level-1 render test (docs/formats/graphics.md).
             CHECK(lvr::assets::fnv1a64(std::as_bytes(std::span{level->map.image.pixels})) == 0xb90894783fdf4107ULL);
-            CHECK(level->sprite_sets.size() == 12);
-            CHECK(level->packed_sets.size() == 10);
         }
     }
     for (const SceneInfo& info : kScenes) {

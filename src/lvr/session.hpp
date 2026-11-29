@@ -96,7 +96,6 @@ class Session {
     std::uint64_t state_hash() { return play_.state_hash(hashed_); }
     bool changing_scene() const noexcept { return play_.changing_scene(); }
     bool online() const noexcept { return play_.world.online; }
-    int player() const noexcept { return player_; }
     const World& world() const noexcept { return play_.world; }
     // The players' names, by player: shown under the portraits of the Vikings they play.
     void set_player_names(std::vector<std::string> names) { player_names_ = std::move(names); }

@@ -8,9 +8,9 @@
 
 #include "lvr/cues.hpp"
 #include "lvr/dialogue.hpp"
-#include "lvr/enemies.hpp"
 #include "lvr/hits.hpp"
 #include "lvr/kinds.hpp"
+#include "lvr/shared.hpp"
 #include "lvr/world.hpp"
 
 namespace lvr {

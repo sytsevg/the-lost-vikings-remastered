@@ -2,9 +2,9 @@
 
 // The player's keys and gamepad as the original's input word (docs/original/input.md), and Remaster rules' own
 // actions: what each action is done by, on the keyboard (SDL's key names) and on a gamepad (SDL's names for its
-// buttons and axes). Vanilla rules have the original's (its keys, 0000:2C2A, and its joystick, 0000:2EF8), with
-// other keys from a small text file if the player wants them; Remaster rules the player's, set in the game's menu
-// (lvr/menu.hpp) and kept in the profile (lvr/profile.hpp). No SDL types here: the game resolves the names.
+// buttons and axes). Vanilla rules have the original's (its keys, 0000:2C2A, and its joystick, 0000:2EF8); Remaster
+// rules the player's, set in the game's menu (lvr/menu.hpp) and kept in the profile (lvr/profile.hpp). No SDL types
+// here: the game resolves the names.
 
 #include <array>
 #include <cstddef>
@@ -40,7 +40,7 @@ enum class Action : std::uint8_t {
     kQuickload,
 };
 inline constexpr std::size_t kActionCount = 18;
-// As a keys file and the profile write it: "left", "right", "up", "down", "ability-f", "ability-d", "use-item",
+// As the profile writes it: "left", "right", "up", "down", "ability-f", "ability-d", "use-item",
 // "act", "previous-viking", "next-viking", "inventory", "pause", "rewind", "zoom-out", "zoom-in", "minimap",
 // "quicksave", "quickload".
 std::string_view name_of(Action action);
@@ -69,7 +69,7 @@ std::optional<std::size_t> pad_input_index(std::string_view input);
 std::string_view pad_label(std::string_view input);
 
 // What does each action (by Action): keys by SDL's key names, gamepad inputs by the names above. The menu binds a
-// key or an input to one action; a keys file may give it more.
+// key or an input to one action.
 struct Controls {
     std::array<std::vector<std::string>, kActionCount> keys;
     std::array<std::vector<std::string>, kActionCount> pad;
@@ -86,10 +86,6 @@ Controls original_controls();
 // trigger rewind, - and = and the right stick up and down zoom out and in, M and the right stick's press the
 // minimap, F7 and F8 the quicksave.
 Controls remaster_controls();
-
-// `base` with the lines of a keys file applied: "KEY NAME = action[, action...]" binds a key (replacing what it
-// had; "none" unbinds it); blank lines and lines starting with # are skipped. Errors name the line.
-std::expected<Controls, std::string> parse_bindings(std::string_view text, Controls base);
 
 // The actions `key` (or a pad's `input`) does.
 Actions key_actions(const Controls& controls, std::string_view key);

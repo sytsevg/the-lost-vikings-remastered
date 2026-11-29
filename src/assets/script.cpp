@@ -10,8 +10,6 @@
 
 namespace lvr::assets {
 
-using assets::ObjectRecord;
-
 namespace {
 
 // --- Opcode table ---
@@ -511,80 +509,6 @@ std::string disassemble(const ObjectDatabase& database) {
         out += std::format("; error at {:04X}: {}\n", failure.pc, describe(failure.error));
     }
     return out;
-}
-
-// --- Animation programs ---
-
-std::expected<EngineTables, Error> parse_engine_tables(std::span<const std::byte> frame_offsets,
-                                                       std::span<const std::byte> piece_sizes,
-                                                       std::span<const std::byte> slope_heights,
-                                                       std::span<const std::byte> type_lists) {
-    EngineTables tables;
-    if (frame_offsets.size() != 2 * tables.frame_offsets.size() ||
-        piece_sizes.size() != 2 * tables.piece_sizes.size() || slope_heights.size() != tables.slope_heights.size()) {
-        return std::unexpected{Error::kBadSize};
-    }
-    for (std::size_t i = 0; i < slope_heights.size(); ++i) {
-        tables.slope_heights.at(i) = std::to_integer<std::uint8_t>(slope_heights[i]);
-    }
-    for (const std::byte b : type_lists) {
-        tables.type_lists.push_back(std::to_integer<std::uint8_t>(b));
-    }
-    const auto word = [](std::span<const std::byte> bytes, std::size_t i) {
-        return static_cast<std::uint16_t>(std::to_integer<unsigned>(bytes[2 * i]) |
-                                          (std::to_integer<unsigned>(bytes[(2 * i) + 1]) << 8U));
-    };
-    for (std::size_t i = 0; i < tables.frame_offsets.size(); ++i) {
-        tables.frame_offsets.at(i) = word(frame_offsets, i);
-    }
-    for (std::size_t i = 0; i < tables.piece_sizes.size(); ++i) {
-        tables.piece_sizes.at(i) = word(piece_sizes, i);
-    }
-    return tables;
-}
-
-std::expected<EngineTables, std::string> load_engine_tables(std::span<const std::byte> exe,
-                                                            const assets::Release& release) {
-    for (const assets::ExeRange range :
-         {release.frame_offsets, release.piece_sizes, release.slope_heights, release.type_lists, release.dialogue_texts,
-          release.passwords, release.initial_data, release.slots, release.trash, release.header18}) {
-        if (range.offset > exe.size() || range.size > exe.size() - range.offset) {
-            return std::unexpected{std::format("{}: the engine tables are past the end of the file", assets::kExeName)};
-        }
-    }
-    const auto part = [exe](assets::ExeRange range) { return exe.subspan(range.offset, range.size); };
-    auto tables = parse_engine_tables(part(release.frame_offsets), part(release.piece_sizes),
-                                      part(release.slope_heights), part(release.type_lists))
-                      .transform_error([](assets::Error error) {
-                          return std::format("{} engine tables: {}", assets::kExeName, assets::describe(error));
-                      });
-    if (tables) {
-        for (const std::byte b : part(release.dialogue_texts)) {
-            tables->dialogue.push_back(std::to_integer<std::uint8_t>(b));
-        }
-        for (const std::byte b : part(release.passwords)) {
-            tables->passwords.push_back(std::to_integer<std::uint8_t>(b));
-        }
-        for (const std::byte b : part(release.trash)) {
-            tables->trash.push_back(std::to_integer<std::uint8_t>(b));
-        }
-        for (const std::byte b : part(release.header18)) {
-            tables->header18.push_back(std::to_integer<std::uint8_t>(b));
-        }
-        for (const std::byte b : part(release.initial_data)) {
-            tables->initial_data.push_back(std::to_integer<std::uint8_t>(b));
-        }
-        const auto slots = part(release.slots);
-        const auto word = [slots](std::size_t i) {
-            return static_cast<std::uint16_t>(std::to_integer<unsigned>(slots[2 * i]) |
-                                              (std::to_integer<unsigned>(slots[(2 * i) + 1]) << 8U));
-        };
-        for (std::size_t i = 0; i < tables->slot_headers.size() && (2 * (i + 48)) + 1 < slots.size(); ++i) {
-            tables->slot_headers.at(i) = word(i);
-            tables->slot_databases.at(i) = word(i + 48);
-        }
-    }
-    return tables;
 }
 
 }  // namespace lvr::assets

@@ -145,15 +145,3 @@ TEST_CASE("terrain: put on the ground: down onto it, up a ladder's top, not whil
     put_on_ground(world, rising);
     CHECK(rising.box.bottom == 74);
 }
-
-namespace {
-
-struct Random {
-    std::uint32_t seed;
-    int below(int limit) {
-        seed = (seed * 1664525U) + 1013904223U;
-        return static_cast<int>((seed >> 9U) % static_cast<std::uint32_t>(limit));
-    }
-};
-
-}  // namespace

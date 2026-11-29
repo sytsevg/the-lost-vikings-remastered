@@ -1,4 +1,4 @@
-// Tests for src/replay/golden.*: the comparison on hand-made players, the goldens' format, and [real-data] the
+// Tests for src/replay/golden.*: a refresh's hash, the goldens' format, and [real-data] the
 // game's session against the player. (That the engine plays each replay as its golden has it is goldens.sh's to say.)
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
@@ -52,97 +52,7 @@ class Scripted : public Player {
 
 }  // namespace
 
-TEST_CASE("match: two runs that show the same") {
-    Scripted first{{picture(1), picture(2), picture(3)}};
-    Scripted second{{picture(1), picture(2), picture(3)}};
-    const Result result = compare(first, second);
-    CHECK(result.matched());
-    CHECK(result.refreshes == 3);
-}
-
-TEST_CASE("match: the first refresh whose pixels differ") {
-    Refresh other = picture(2);
-    other.pixels[5] = 9;
-    other.pixels[kWidth] = 9;
-    Scripted first{{picture(1), picture(2), picture(3)}};
-    Scripted second{{picture(1), other, picture(4)}};
-    const Result result = compare(first, second);
-    REQUIRE_FALSE(result.matched());
-    CHECK(result.refreshes == 1);
-    const Difference& difference = *result.difference;
-    CHECK(difference.refresh == 1);
-    CHECK(difference.picture);
-    CHECK(difference.pixels == 2);
-    CHECK_FALSE(difference.palette);
-    CHECK_FALSE(difference.sounds);
-    CHECK_FALSE(difference.length);
-    CHECK(difference.first_entities == "at 2");
-    CHECK(describe(difference) == "refresh 1: 2 pixels differ;");
-    REQUIRE(difference.first);
-    REQUIRE(difference.second);
-    const std::vector<std::uint8_t> mask = difference_mask(*difference.first, *difference.second);
-    CHECK(mask[5] == 1);
-    CHECK(mask[kWidth] == 1);
-    CHECK(mask[6] == 0);
-}
-
-TEST_CASE("match: the palette and the sounds are compared too") {
-    Refresh recoloured = picture(1);
-    recoloured.palette[3] = {.r = 1, .g = 2, .b = 3};
-    Scripted first{{picture(1)}};
-    Scripted second{{recoloured}};
-    const Result palette = compare(first, second);
-    REQUIRE_FALSE(palette.matched());
-    CHECK(palette.difference->palette);
-    CHECK_FALSE(palette.difference->picture);
-    CHECK(describe(*palette.difference) == "refresh 0: the palettes differ;");
-
-    Refresh loud = picture(1);
-    loud.sounds = {Sound{.kind = Sound::Kind::kEffect, .value = 7},
-                   Sound{.kind = Sound::Kind::kMusicAction, .value = 0, .tune = 2}};
-    Scripted third{{picture(1)}};
-    Scripted fourth{{loud}};
-    const Result sounds = compare(third, fourth);
-    REQUIRE_FALSE(sounds.matched());
-    CHECK(sounds.difference->sounds);
-    CHECK(describe(*sounds.difference) == "refresh 0: sounds: first (none), second effect 7, music action 0 tune 2;");
-}
-
-TEST_CASE("match: a run that ends early, or stops with an error") {
-    Scripted first{{picture(1), picture(2)}};
-    Scripted second{{picture(1)}};
-    const Result shorter = compare(first, second);
-    REQUIRE_FALSE(shorter.matched());
-    CHECK(shorter.refreshes == 1);
-    CHECK(shorter.difference->length);
-    CHECK(shorter.difference->first);
-    CHECK_FALSE(shorter.difference->second);
-    CHECK(describe(*shorter.difference) == "refresh 1: the second ended, the other goes on");
-
-    Scripted third{{picture(1)}, "it fell over"};
-    Scripted fourth{{picture(1), picture(2)}};
-    const Result stopped = compare(third, fourth);
-    REQUIRE_FALSE(stopped.matched());
-    CHECK(stopped.difference->length);
-    CHECK(describe(*stopped.difference) == "refresh 1: stopped, first: it fell over");
-    CHECK(stopped.difference->second);
-}
-
-TEST_CASE("match: the difference mask of pictures of different sizes") {
-    Refresh small;
-    small.pixels = {1, 2};
-    const std::vector<std::uint8_t> mask = difference_mask(small, picture(1));
-    CHECK(mask[0] == 0);
-    CHECK(mask[1] == 1);
-    CHECK(mask[2] == 1);
-    Scripted first{{small}};
-    Scripted second{{picture(1)}};
-    const Result result = compare(first, second);
-    REQUIRE_FALSE(result.matched());
-    CHECK(result.difference->pixels == (kWidth * kHeight) - 1);
-}
-
-TEST_CASE("match: a refresh's hash covers pixels, palette and sounds; sounds in words") {
+TEST_CASE("golden: a refresh's hash covers pixels, palette and sounds") {
     const Refresh plain = picture(1);
     Refresh pixel = plain;
     pixel.pixels[0] = 2;
@@ -154,13 +64,6 @@ TEST_CASE("match: a refresh's hash covers pixels, palette and sounds; sounds in 
     CHECK(hash(plain) != hash(pixel));
     CHECK(hash(plain) != hash(colour));
     CHECK(hash(plain) != hash(sound));
-
-    CHECK(describe(Sound{.kind = Sound::Kind::kStopEffect, .value = 4}) == "stop effect 4");
-    CHECK(describe(Sound{.kind = Sound::Kind::kRestartMusic}) == "restart music");
-    CHECK(describe(Sound{.kind = Sound::Kind::kFadeMusic}) == "fade music");
-    CHECK(describe(Sound{.kind = Sound::Kind::kStopAll, .value = 1}) == "stop all (1)");
-    CHECK(describe(Sound{.kind = Sound::Kind::kEffectsOn, .value = 0}) == "effects off");
-    CHECK(describe(Sound{.kind = Sound::Kind::kMusicOn, .value = 1}) == "music on");
 }
 
 TEST_CASE("golden: a run as a hash per refresh, written and read back") {
