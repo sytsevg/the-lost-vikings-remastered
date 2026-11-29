@@ -1,6 +1,7 @@
 #include "net/protocol.hpp"
 
 #include <algorithm>
+#include <concepts>
 #include <format>
 #include <type_traits>
 #include <utility>
@@ -21,7 +22,7 @@ class Out {
   public:
     explicit Out(std::vector<std::uint8_t>& bytes) noexcept : bytes_{&bytes} {}
     template <typename T>
-        requires std::is_integral_v<T>
+        requires(std::is_integral_v<T> && !std::same_as<T, bool>)
     void operator()(T value) {
         const auto bits = static_cast<std::uint64_t>(static_cast<std::make_unsigned_t<T>>(value));
         for (std::size_t byte = 0; byte < sizeof(T); ++byte) {
@@ -33,7 +34,28 @@ class Out {
         (*this)(static_cast<std::uint8_t>(length));
         bytes_->insert(bytes_->end(), text.begin(), text.begin() + static_cast<std::ptrdiff_t>(length));
     }
+    void operator()(bool value) { (*this)(static_cast<std::uint8_t>(value ? 1 : 0)); }
     void operator()(const Input& input) { bytes_->insert(bytes_->end(), input.bytes.begin(), input.bytes.end()); }
+    void operator()(const Presence& change) {
+        (*this)(change.player);
+        (*this)(change.at);
+        (*this)(change.there);
+    }
+    template <std::size_t Count>
+    void operator()(const std::array<std::uint16_t, Count>& values) {
+        for (const std::uint16_t value : values) {
+            (*this)(value);
+        }
+    }
+    // A list: how many in a byte (`most` at most: the rest is left out), then each.
+    template <typename T>
+    void list(const std::vector<T>& items, std::size_t most) {
+        const std::size_t count = std::min(items.size(), most);
+        (*this)(static_cast<std::uint8_t>(count));
+        for (std::size_t i = 0; i < count; ++i) {
+            (*this)(items[i]);
+        }
+    }
     void operator()(const std::vector<std::uint8_t>& bytes) {
         (*this)(static_cast<std::uint32_t>(std::min(bytes.size(), kMostState)));
         bytes_->insert(bytes_->end(), bytes.begin(),
@@ -48,7 +70,7 @@ class In {
   public:
     explicit In(std::span<const std::uint8_t> bytes) noexcept : bytes_{bytes} {}
     template <typename T>
-        requires std::is_integral_v<T>
+        requires(std::is_integral_v<T> && !std::same_as<T, bool>)
     void operator()(T& value) {
         std::uint64_t bits = 0;
         for (std::size_t byte = 0; byte < sizeof(T); ++byte) {
@@ -88,6 +110,31 @@ class In {
         bytes.assign(bytes_.begin() + static_cast<std::ptrdiff_t>(at_),
                      bytes_.begin() + static_cast<std::ptrdiff_t>(at_ + length));
         at_ += length;
+    }
+    void operator()(Presence& change) {
+        (*this)(change.player);
+        (*this)(change.at);
+        (*this)(change.there);
+    }
+    template <std::size_t Count>
+    void operator()(std::array<std::uint16_t, Count>& values) {
+        for (std::uint16_t& value : values) {
+            (*this)(value);
+        }
+    }
+    // A list: more than `most` is not one of ours.
+    template <typename T>
+    void list(std::vector<T>& items, std::size_t most) {
+        std::uint8_t count = 0;
+        (*this)(count);
+        if (count > most) {
+            ok_ = false;
+            return;
+        }
+        items.resize(count);
+        for (T& item : items) {
+            (*this)(item);
+        }
     }
     bool done() const noexcept { return ok_ && at_ == bytes_.size(); }
     bool ok() const noexcept { return ok_; }
@@ -154,53 +201,42 @@ void fields(Io& io, auto& message) {
         io(message.player);
         io(message.at);
         io(message.name);
+    } else if constexpr (std::is_same_v<M, LobbyStatus>) {
+        io.list(message.names, kMostNames);
+        io(message.network);
+        io(message.engine);
+        io(message.slot);
+        io(message.countdown);
+    } else if constexpr (std::is_same_v<M, Start>) {
+        io(message.game);
+        io(message.players);
+        io(message.delay);
+        io(message.slot);
+        io(message.cheat);
+        io.list(message.names, kMostNames);
+    } else if constexpr (std::is_same_v<M, Bundle>) {
+        io.list(message.parts, kMostParts);  // (each its length, then its bytes)
+    } else if constexpr (std::is_same_v<M, Decided>) {
+        io(message.game);
+        io(message.until);
+        io.list(message.presence, kMostPresence);
+    } else if constexpr (std::is_same_v<M, Joining>) {
+        io(message.game);
+        io(message.player);
+        io(message.step);
+        io(message.arrives);
+        io(message.delay);
+        io.list(message.names, kMostNames);
+        io(message.state);
+        io.list(message.presence, kMostPresence);
+    } else if constexpr (std::is_same_v<M, Inputs>) {
+        io(message.game);
+        io(message.player);
+        io(message.first);
+        io.list(message.inputs, kMostInputs);
     } else if constexpr (std::is_same_v<M, Quit> || std::is_same_v<M, Back>) {
         // nothing more
     }
-}
-
-void write_presence(Out& out, const std::vector<Presence>& presence) {
-    out(static_cast<std::uint8_t>(std::min(presence.size(), kMostPresence)));
-    for (std::size_t i = 0; i < presence.size() && i < kMostPresence; ++i) {
-        out(presence[i].player);
-        out(presence[i].at);
-        out(static_cast<std::uint8_t>(presence[i].there ? 1 : 0));
-    }
-}
-
-bool read_presence(In& in, std::vector<Presence>& presence) {
-    std::uint8_t changes = 0;
-    in(changes);
-    if (changes > kMostPresence) {
-        return false;
-    }
-    presence.resize(changes);
-    for (Presence& change : presence) {
-        in(change.player);
-        in(change.at);
-        in(change.there);
-    }
-    return in.ok();
-}
-
-void write_names(Out& out, const std::vector<std::string>& names) {
-    out(static_cast<std::uint8_t>(std::min(names.size(), kMostNames)));
-    for (std::size_t i = 0; i < names.size() && i < kMostNames; ++i) {
-        out(names[i]);
-    }
-}
-
-bool read_names(In& in, std::vector<std::string>& names) {
-    std::uint8_t count = 0;
-    in(count);
-    if (count > kMostNames) {
-        return false;
-    }
-    names.resize(count);
-    for (std::string& name : names) {
-        in(name);
-    }
-    return in.ok();
 }
 
 }  // namespace
@@ -214,54 +250,8 @@ std::vector<std::uint8_t> encode(const Message& message) {
     }
     std::visit(
         [&out](const auto& one) {
-            using M = std::remove_cvref_t<decltype(one)>;
-            if constexpr (std::is_same_v<M, LobbyStatus>) {
-                write_names(out, one.names);
-                for (const std::uint16_t network : one.network) {
-                    out(network);
-                }
-                for (const std::uint16_t engine : one.engine) {
-                    out(engine);
-                }
-                out(one.slot);
-                out(one.countdown);
-            } else if constexpr (std::is_same_v<M, Start>) {
-                out(one.game);
-                out(one.players);
-                out(one.delay);
-                out(one.slot);
-                out(static_cast<std::uint8_t>(one.cheat ? 1 : 0));
-                write_names(out, one.names);
-            } else if constexpr (std::is_same_v<M, Bundle>) {
-                out(static_cast<std::uint8_t>(std::min(one.parts.size(), kMostParts)));
-                for (std::size_t i = 0; i < one.parts.size() && i < kMostParts; ++i) {
-                    out(one.parts[i]);  // (its length, then its bytes)
-                }
-            } else if constexpr (std::is_same_v<M, Decided>) {
-                out(one.game);
-                out(one.until);
-                write_presence(out, one.presence);
-            } else if constexpr (std::is_same_v<M, Joining>) {
-                out(one.game);
-                out(one.player);
-                out(one.step);
-                out(one.arrives);
-                out(one.delay);
-                write_names(out, one.names);
-                out(one.state);
-                write_presence(out, one.presence);
-            } else if constexpr (std::is_same_v<M, Inputs>) {
-                out(one.game);
-                out(one.player);
-                out(one.first);
-                out(static_cast<std::uint8_t>(std::min(one.inputs.size(), kMostInputs)));
-                for (std::size_t i = 0; i < one.inputs.size() && i < kMostInputs; ++i) {
-                    out(one.inputs[i]);
-                }
-            } else {
-                M copy = one;
-                fields(out, copy);
-            }
+            auto copy = one;  // (fields takes what it reads into, too)
+            fields(out, copy);
         },
         message);
     return bytes;
@@ -273,74 +263,11 @@ template <std::size_t Index>
 std::optional<Message> read_one(In& in) {
     using M = std::variant_alternative_t<Index, Message>;
     M message;
-    if constexpr (std::is_same_v<M, LobbyStatus>) {
-        if (!read_names(in, message.names)) {
+    fields(in, message);
+    if constexpr (std::is_same_v<M, Bundle>) {
+        if (std::ranges::any_of(message.parts, [](const auto& part) { return part.size() > kMostPart; })) {
             return std::nullopt;
         }
-        for (std::uint16_t& network : message.network) {
-            in(network);
-        }
-        for (std::uint16_t& engine : message.engine) {
-            in(engine);
-        }
-        in(message.slot);
-        in(message.countdown);
-    } else if constexpr (std::is_same_v<M, Start>) {
-        in(message.game);
-        in(message.players);
-        in(message.delay);
-        in(message.slot);
-        in(message.cheat);
-        if (!read_names(in, message.names)) {
-            return std::nullopt;
-        }
-    } else if constexpr (std::is_same_v<M, Joining>) {
-        in(message.game);
-        in(message.player);
-        in(message.step);
-        in(message.arrives);
-        in(message.delay);
-        if (!read_names(in, message.names)) {
-            return std::nullopt;
-        }
-        in(message.state);
-        if (!read_presence(in, message.presence)) {
-            return std::nullopt;
-        }
-    } else if constexpr (std::is_same_v<M, Bundle>) {
-        std::uint8_t count = 0;
-        in(count);
-        if (count > kMostParts) {
-            return std::nullopt;
-        }
-        message.parts.resize(count);
-        for (std::vector<std::uint8_t>& part : message.parts) {
-            in(part);
-            if (!in.ok() || part.size() > kMostPart) {
-                return std::nullopt;
-            }
-        }
-    } else if constexpr (std::is_same_v<M, Decided>) {
-        in(message.game);
-        in(message.until);
-        if (!read_presence(in, message.presence)) {
-            return std::nullopt;
-        }
-    } else if constexpr (std::is_same_v<M, Inputs>) {
-        std::uint8_t count = 0;
-        in(message.game);
-        in(message.player);
-        in(message.first);
-        in(count);
-        if (count > kMostInputs) {
-            return std::nullopt;
-        }
-        message.inputs.resize(count);
-        for (Input& input : message.inputs) {
-            in(input);
-        }
-    } else {
-        fields(in, message);
     }
     if (!in.done()) {
         return std::nullopt;
