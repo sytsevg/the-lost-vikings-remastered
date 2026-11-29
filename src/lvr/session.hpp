@@ -130,6 +130,9 @@ class Session {
     bool demo() const noexcept { return play_.world.attract; }
     // The last step loaded a scene: the front end clears its keyboard word, as the original's level start does.
     bool scene_loaded() const noexcept { return play_.scene_loaded; }
+    // How many scenes were loaded so far: more than a moment ago, one was, whether its step was shown or not (online
+    // a step run again unseen, or the host's state taken, can load one; scene_loaded is of the last step alone).
+    std::uint32_t scenes_started() const noexcept { return play_.scenes_started; }
     int scene() const noexcept { return play_.world.scene; }
 
     // Remaster rules' own keys (zoom, minimap, quicksave) are taken only where they act: in a level being played

@@ -148,6 +148,35 @@ TEST_CASE("real data: handler: online, Escape in the intro is the menu for one w
     CHECK(offline.pressed("Escape", false, false, *alone) == InputHandler::Asks::kNothing);
 }
 
+TEST_CASE("real data: handler: a scene loaded in a step that wasn't the last lets go of every key all the same",
+          "[real-data]") {
+    needs_game_files();
+    auto session = opened(scene::kIntro, Rules::kRemaster);
+    InputHandler hands{input::remaster_controls(), true};
+    hands.stepped(true, *session);  // (the scenes so far: seen)
+    (void)hands.pressed("Space", false, false, *session);
+    REQUIRE(hands.keyboard() == 0xFFFF);
+    (void)session->step(hands.keyboard());  // the intro ends: level 1 is loaded ...
+    REQUIRE(session->scene() == 0);
+    (void)session->step(0);  // ... and a step later nothing says so but the count of scenes
+    REQUIRE_FALSE(session->scene_loaded());
+    hands.stepped(true, *session);
+    CHECK(hands.keyboard() == 0);
+}
+
+TEST_CASE("real data: handler: online, a key during the intro is given to one step only", "[real-data]") {
+    needs_game_files();
+    auto session =
+        Session::open(LVR_ORIGINAL_DIR, scene::kIntro, {}, Rules::kRemaster, draw, Online{.on = true, .players = 2}, 0);
+    REQUIRE(session);
+    InputHandler hands{input::remaster_controls(), true};
+    (void)hands.pressed("Space", false, false, **session);
+    hands.stepped(false, **session);  // (no input taken yet: the game waits for the others')
+    CHECK(hands.keyboard() == 0xFFFF);
+    hands.stepped(true, **session);
+    CHECK(hands.keyboard() == 0);
+}
+
 TEST_CASE("handler: what a gamepad holds as the menu closes is quiet until it is let go") {
     InputHandler hands{input::remaster_controls(), true};
     const std::size_t a = input::pad_input_index("a").value_or(0);

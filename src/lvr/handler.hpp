@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string_view>
 
 #include "input/input.hpp"
@@ -71,9 +72,10 @@ class InputHandler {
     input::Controls controls_;
     input::PadReading now_{};
     input::PadReading before_{};
-    input::PadReading quiet_{};   // held as the menu closed: not the game's until let go
-    Play::MenuKeys sound_keys_;   // Alt+S and Alt+M, until a step acts on them
-    std::uint16_t keyboard_ = 0;  // the keyboard word, as the original's handler keeps it
+    input::PadReading quiet_{};                 // held as the menu closed: not the game's until let go
+    Play::MenuKeys sound_keys_;                 // Alt+S and Alt+M, until a step acts on them
+    std::uint16_t keyboard_ = 0;                // the keyboard word, as the original's handler keeps it
+    std::optional<std::uint32_t> scenes_seen_;  // Session::scenes_started at the last step: a scene loaded since?
     bool remaster_;
     bool hush_ = false;  // the menu was closed: what the gamepads hold now is quiet
     bool give_up_ = false;

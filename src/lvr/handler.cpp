@@ -169,9 +169,17 @@ void InputHandler::stepped(bool took_input, const Session& session) {
     }
     sound_keys_.effects = session.menu_keys().effects;
     sound_keys_.music = session.menu_keys().music;
-    if (session.scene_loaded()) {
-        keyboard_ = 0;  // as the original's level start: nothing is held until it is pressed again
+    // As the original's level start: nothing is held until it is pressed again. (By the count of scenes too: online
+    // one can be loaded in a step run again unseen, and all the bits a key during a demo set would stay set.)
+    if (session.scene_loaded() || (scenes_seen_ && *scenes_seen_ != session.scenes_started())) {
+        keyboard_ = 0;
     }
+    // Online, a key during a demo is given once: with an input delay the steps after it are given before the demo
+    // ends, and every key would be down in the level's first steps.
+    if (took_input && session.online() && keyboard_ == 0xFFFF) {
+        keyboard_ = 0;
+    }
+    scenes_seen_ = session.scenes_started();
 }
 
 }  // namespace lvr
