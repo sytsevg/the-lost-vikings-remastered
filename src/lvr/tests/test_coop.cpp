@@ -199,6 +199,22 @@ TEST_CASE("real data: online, the intro is the first player's to play, as the re
     CHECK(world.players[1].camera.y == world.players[0].camera.y);
 }
 
+TEST_CASE("real data: online, the intro's steps run on every player's input only: a key may end it in any of them",
+          "[real-data]") {
+    needs_game_files();
+    auto intro =
+        Session::open(LVR_ORIGINAL_DIR, scene::kIntro, {}, Rules::kRemaster, draw, Online{.on = true, .players = 2}, 0);
+    auto level = Session::open(LVR_ORIGINAL_DIR, 0, {}, Rules::kRemaster, draw, Online{.on = true, .players = 2}, 0);
+    REQUIRE(intro);
+    REQUIRE(level);
+    CHECK(CoopGame{**intro}.waits_for_inputs());
+    CHECK_FALSE(CoopGame{**level}.waits_for_inputs());  // (a level is played ahead of the others' inputs)
+    // The first player's key (a key during a demo is every key, as the handler has it): level 1 in that very step.
+    (*intro)->step(0xFFFF);
+    CHECK((*intro)->scene() == 0);
+    CHECK_FALSE(CoopGame{**intro}.waits_for_inputs());
+}
+
 TEST_CASE("real data: the host's state of another level than the one loaded: that level loaded, the game his state",
           "[real-data]") {
     needs_game_files();

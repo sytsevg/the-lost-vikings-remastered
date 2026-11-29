@@ -39,7 +39,9 @@ class CoopGame : public net::Game {
     std::uint64_t hash() override { return session_->state_hash(); }
     // What isn't held but pressed once is taken to be pressed no more: the character typed, the menu keys.
     net::Input predict(const net::Input& last) override;
-    bool waits_for_inputs() override { return session_->changing_scene(); }
+    // (A scene played from a recording too: the first player's key ends it within the step it is pressed in, so any
+    // of its steps may be the scene's last. Run on a guess, a guest would see the next scene with no fade between.)
+    bool waits_for_inputs() override { return session_->changing_scene() || session_->demo(); }
     std::vector<std::uint8_t> state_bytes(std::size_t slot) override { return Session::state_bytes(saved_.at(slot)); }
     std::vector<std::uint8_t> state_bytes_now() override { return Session::state_bytes(session_->snapshot()); }
     bool here(int player) override { return session_->world().players.at(static_cast<std::size_t>(player)).here; }

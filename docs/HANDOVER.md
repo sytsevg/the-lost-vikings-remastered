@@ -68,7 +68,8 @@ under Remaster rules; Vanilla rules must stay exactly what they are, and the rep
 - **The profile** (`profile.*`): the folder `profiles` beside the game's program, or `--profile DIR`. In it
   `minimap.txt`, `quicksave.bin` and `settings.txt`. `profile_writable` checks at the start that it can be
   written; what goes wrong with it is said in a box.
-- **The menu, the settings and the controls:** Escape or a gamepad's Start in a level being played opens the menu
+- **The menu, the settings and the controls:** Escape or a gamepad's Start in a level being played opens the menu (and for a
+  guest online while the first player's intro plays: `Session::takes_menu_key`)
   (`menu.*`, drawn on the CPU by `menu_picture` in the game's font; `GpuRenderer::set_overlay` lays it over the
   screen, `gpu_panel.frag`). While it is open the window's loop runs no step: `Session::held` makes a tick's
   pictures of the world as it is, darkened by the original's menus' tint (`kMenuTint`), with a zoom asked for in

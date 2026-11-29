@@ -124,6 +124,30 @@ TEST_CASE(
     CHECK_FALSE(original.tick(nothing_held, *vanilla).menu_keys.choose);
 }
 
+TEST_CASE("real data: handler: online, Escape in the intro is the menu for one who watches; the first player's ends it",
+          "[real-data]") {
+    needs_game_files();
+    const auto online = [](int player) {
+        auto session = Session::open(LVR_ORIGINAL_DIR, scene::kIntro, {}, Rules::kRemaster, draw,
+                                     Online{.on = true, .players = 2}, player);
+        REQUIRE(session);
+        return std::move(*session);
+    };
+    auto guest = online(1);
+    InputHandler watching{input::remaster_controls(), true};
+    CHECK(watching.pressed("Escape", false, false, *guest) == InputHandler::Asks::kMenu);
+    CHECK(watching.keyboard() == 0);  // (the menu's, not the game's)
+
+    auto host = online(0);
+    InputHandler playing{input::remaster_controls(), true};
+    CHECK(playing.pressed("Escape", false, false, *host) == InputHandler::Asks::kNothing);
+    CHECK(playing.keyboard() == 0xFFFF);
+
+    auto alone = opened(scene::kIntro, Rules::kRemaster);  // (offline: as the first player's)
+    InputHandler offline{input::remaster_controls(), true};
+    CHECK(offline.pressed("Escape", false, false, *alone) == InputHandler::Asks::kNothing);
+}
+
 TEST_CASE("handler: what a gamepad holds as the menu closes is quiet until it is let go") {
     InputHandler hands{input::remaster_controls(), true};
     const std::size_t a = input::pad_input_index("a").value_or(0);

@@ -13,7 +13,8 @@ using input::bit;
 
 input::Actions InputHandler::key_actions(std::string_view key) const {
     input::Actions actions = input::key_actions(controls_, key);
-    if (remaster_ && key == "Escape") {  // (Escape opens the menu in a level being played; elsewhere the pause)
+    if (remaster_ &&
+        key == "Escape") {  // (Escape opens the menu where Session::takes_menu_key says; elsewhere the pause)
         actions |= bit(Action::kPause);
     }
     return actions;
@@ -50,7 +51,7 @@ InputHandler::Asks InputHandler::pressed(std::string_view key, bool repeat, bool
         }
         return Asks::kNothing;
     }
-    if (remaster_ && !repeat && key == "Escape" && session.takes_play_keys()) {
+    if (remaster_ && !repeat && key == "Escape" && session.takes_menu_key()) {
         return Asks::kMenu;
     }
     escaped_ = escaped_ || (key == "Escape" && !repeat);
@@ -109,7 +110,7 @@ InputHandler::Asks InputHandler::act_on_pads(Session& session) {
         return Asks::kNothing;
     }
     const std::size_t start_button = input::pad_input_index("start").value_or(0);
-    if (now_.at(start_button) > 0.5F && before_.at(start_button) <= 0.5F && session.takes_play_keys()) {
+    if (now_.at(start_button) > 0.5F && before_.at(start_button) <= 0.5F && session.takes_menu_key()) {
         return Asks::kMenu;
     }
     const input::Actions pushed =
@@ -122,7 +123,7 @@ Tick InputHandler::tick(const std::function<bool(std::string_view)>& held, Sessi
     const input::PadActions from_pads = input::read_pad(controls_, now_, remaster_);
     std::uint16_t pad = input::game_bits(from_pads.held);
     const std::size_t start_button = input::pad_input_index("start").value_or(0);
-    if (remaster_ && now_.at(start_button) > 0.5F && !session.takes_play_keys()) {
+    if (remaster_ && now_.at(start_button) > 0.5F && !session.takes_menu_key()) {
         pad |= input::game_bits(bit(Action::kPause));  // Start: the original's pause, as it was
     }
     if (pad != 0 && session.demo() && skips_demo(pad)) {  // joystick input during a demo

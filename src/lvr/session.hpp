@@ -137,6 +137,14 @@ class Session {
     // key like any other, for the game (the original's: any key ends a demo). So nothing pressed in a scene is
     // kept for the next level.
     bool takes_play_keys() const noexcept { return play_.world.rules == Rules::kRemaster && level_played(); }
+    // Where Escape or Start opens Remaster's menu: in a level being played, and for one who watches a scene the first
+    // player plays online (the intro of a new game: his keys are nothing there, the menu is his way to the options
+    // and out).
+    bool takes_menu_key() const noexcept {
+        const bool watches = play_.world.rules == Rules::kRemaster && play_.world.online && player_ != 0 &&
+                             play_.playing_demo() && !play_.in_menu();
+        return takes_play_keys() || watches;
+    }
     // Remaster rules' zoom: a step out (`by` > 0) or back in, between the original's view and twice
     // it. The next step's world has the view; the pictures go from the one to the other over a moment. Asked for
     // while that is shown, the next step follows when it is done (not a jump).
