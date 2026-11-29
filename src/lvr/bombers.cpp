@@ -15,9 +15,12 @@ namespace lvr {
 
 namespace {
 
-// A bomber strolls and runs by turns, for a number of steps picked at random each time, and when a Viking is about
-// level with him (or in his way) he stops and throws three bombs, each further than the last.
-class Bomber : public Enemy {
+// A thrower strolls and runs by turns, for a number of steps picked at random each time, and when a Viking is about
+// level with him (once he is ready again), or in his way, he stops and throws three bombs, each further than the
+// last. Two kinds, the same but for their looks: the spaceship's bomber, and Egypt's stone thrower (who throws the
+// bomber's bombs), whom a scene's director leads too (`kIsLed`).
+template <const anim::ThrowerLooks& kLooks, bool kIsLed>
+class Thrower : public Enemy {
   public:
     Looks looks() const override {
         switch (s.at) {
@@ -51,10 +54,17 @@ class Bomber : public Enemy {
                 return when_attacking(world);
             case At::kFalling:
                 return when_falling(world);
+            case At::kLedAttacking:
+                return when_led_attacking(world);
+            case At::kLed:
+                if (told_him(world)) {
+                    return;
+                }
+                return led_on(world);
         }
     }
     void at_start(World& world) {
-        appear(world, anim::kBomberAppears);
+        appear(world, kLooks.appears);
         if (is_falling()) {
             return fall(world);
         }
@@ -65,7 +75,7 @@ class Bomber : public Enemy {
             turn_round(world, kTurnedTicks);
         }
         turn_from_colleague(world);
-        if (told(world)) {
+        if (told_him(world)) {
             return;
         }
         stay_in_view(world);
@@ -81,7 +91,7 @@ class Bomber : public Enemy {
         return attack(world);
     }
     void when_held_up(World& world) {
-        if (told(world)) {
+        if (told_him(world)) {
             return;
         }
         if (!on_ground(world)) {
@@ -97,11 +107,11 @@ class Bomber : public Enemy {
         if (animation_over()) {
             throw_bomb(world);
         }
-        if (told(world)) {
+        if (told_him(world)) {
             return;
         }
         if (!on_ground(world)) {
-            world.play(*this, anim::kBomberStrolls);
+            world.play(*this, kLooks.strolls);
             return fall(world);
         }
         if (s.count != kBombs || sprite.packed_frame != kLastThrowFrame) {
@@ -116,19 +126,35 @@ class Bomber : public Enemy {
         if (landed_from_fall()) {
             return stroll(world);
         }
-        if (told(world)) {
+        if (told_him(world)) {
             return;
         }
         return falling(world);
     }
-    void recovered(World& world) override { run(world); }
+    void when_led_attacking(World& world) {
+        if (animation_over()) {
+            throw_bomb(world);
+        }
+        if (told_him(world)) {
+            return;
+        }
+        if (s.count == kBombs && sprite.packed_frame == kLastThrowFrame) {
+            return lead(world, 0, Led::kAnimated);
+        }
+        world.animate_on_ground(*this);
+    }
+    void recovered(World& world) override { run(world); }  // over a blow he runs
 
   private:
-    enum class At : std::uint8_t { kStart, kWaiting, kWalking, kHeldUp, kAttacking, kFalling };
+    enum class At : std::uint8_t { kStart, kWaiting, kWalking, kHeldUp, kAttacking, kFalling, kLedAttacking, kLed };
     static constexpr std::uint16_t kPatience = 15;  // ticks of walking before he looks for a Viking again
     static constexpr int kAboutLevel = 64;
     static constexpr std::uint16_t kBombs = 3;
     static constexpr std::uint16_t kLastThrowFrame = 11;
+    static constexpr std::int16_t kPace = px(2.5);
+
+    // What he is told: a blow; the one a director leads, his orders too.
+    bool told_him(World& world) { return kIsLed ? told_all(world) : told(world); }
 
     // How many steps the next stretch is: one of three, at random.
     std::uint16_t pick(World& world, std::uint16_t often, std::uint16_t sometimes, std::uint16_t otherwise) const {
@@ -137,8 +163,8 @@ class Bomber : public Enemy {
     }
 
     void stroll(World& world) {
-        speed_x = px(2.5);
-        world.play(*this, anim::kBomberStrolls);
+        speed_x = kPace;
+        world.play(*this, kLooks.strolls);
         countdown = kTurnedTicks;
         s.count = kPatience;
         s.steps = pick(world, 40, 30, 20);
@@ -148,15 +174,14 @@ class Bomber : public Enemy {
 
     void run(World& world) {
         speed_x = px(6);
-        world.play(*this, anim::kBomberRuns);
+        world.play(*this, kLooks.runs);
         s.steps = pick(world, 35, 25, 15);
         s.running = true;
         go(world);
     }
 
     // One step on, unless something is in his way or the ground ends. Where it ends he turns and goes on counting
-    // his steps, without a tick passing; in a place with no way on either side that is bounded, as the stone
-    // thrower's is.
+    // his steps, without a tick passing; in a place with no way on either side that is bounded.
     void go(World& world) {
         for (int turns = 0; turns < 4; ++turns) {
             if (in_his_way(world)) {
@@ -198,8 +223,9 @@ class Bomber : public Enemy {
         s.at = At::kHeldUp;
     }
 
+    // He stops, turns to the nearest Viking, and throws.
     void attack(World& world) {
-        world.play(*this, anim::kBomberThrows);
+        world.play(*this, kLooks.throws);
         speed_x = 0;
         s.count = 0;
         if (world.offset_to(*this, world.nearest_viking(*this)).ahead <= 0) {
@@ -234,6 +260,21 @@ class Bomber : public Enemy {
         s.at = At::kFalling;
     }
 
+    // Led by a scene's director: to throw where he stands, to stand, to walk on.
+    void led_to_attack(World& world) override {
+        s.count = 0;
+        speed_x = 0;
+        follow(world, kLooks.throws, Led::kMoving);
+        s.at = At::kLedAttacking;
+    }
+    void led_to_stand(World& world) override { lead(world, 0, Led::kAnimated); }
+    void led_to_walk(World& world) override { lead(world, kPace, Led::kMoving); }
+    void lead(World& world, std::int16_t speed, Led how) {
+        speed_x = speed;
+        follow(world, kLooks.strolls, how);
+        s.at = At::kLed;
+    }
+
     struct Saved {
         At at = At::kStart;
         // The ticks of walking left before he looks for a Viking again, and while he throws the bombs thrown so far:
@@ -245,262 +286,8 @@ class Bomber : public Enemy {
     } s;
     LVR_SAVES(Enemy)
 };
-
-// An enemy that throws: he walks, then runs, by turns, a random number of steps each; a Viking about level with
-// him (once he is ready again) makes him stop and throw three bombs (the spaceship bomber's kind), each farther
-// than the one before. He stops before a Viking or a block in his way, and throws from there too.
-class StoneThrower : public Enemy {
-  public:
-    Looks looks() const override {
-        switch (s.at) {
-            case At::kAppeared:
-                return {touching_one_of_the_vikings_class()};
-            case At::kWalking:
-            case At::kRunning:
-                return {stopped_by(walls()), touching_an_enemy()};
-            case At::kFalling:
-                return {stopped_by(walls()), lands_on(ground())};
-            default:
-                return {};
-        }
-    }
-
-  protected:
-    void turn(World& world) override {
-        switch (s.at) {
-            case At::kStart:
-                return at_start(world);
-            case At::kAppeared:
-                if (saw.viking != kNobody) {
-                    target = saw.viking;
-                    return aim(world);
-                }
-                return set_off(world);
-            case At::kWalking:
-            case At::kRunning:
-                return when_walking(world);
-            case At::kBlocked:
-                return when_blocked(world);
-            case At::kThrowing:
-                return when_throwing(world);
-            case At::kFalling:
-                return when_falling(world);
-            case At::kLedThrowing:
-                return when_led_throwing(world);
-            case At::kLed:
-                if (told_all(world)) {
-                    return;
-                }
-                return led_on(world);
-        }
-    }
-    void at_start(World& world) {
-        appear(world, anim::kStoneThrowerAppears);
-        if (is_falling()) {
-            return fall(world);
-        }
-        s.at = At::kAppeared;
-    }
-    void when_walking(World& world) {
-        if (saw.wall) {
-            turn_round(world, kTurnedTicks);
-        }
-        turn_from_colleague(world);
-        if (told_all(world)) {
-            return;
-        }
-        stay_in_view(world);
-        face_viking_behind(world);
-        if (s.count != 0) {
-            --s.count;
-        } else {
-            const World::Offset to = world.offset_to(*this, world.nearest_viking(*this));
-            if (to.below < 64 && to.below >= -64) {
-                return aim(world);
-            }
-        }
-        return next_step(world);
-    }
-    void when_blocked(World& world) {
-        if (told_all(world)) {
-            return;
-        }
-        if (!on_ground(world)) {
-            return fall(world);
-        }
-        if (s.count == 0) {
-            return aim(world);
-        }
-        --s.count;
-        if (!in_his_way(world)) {
-            return set_off(world);
-        }
-        world.animate(*this);
-    }
-    void when_throwing(World& world) {
-        if (animation_over()) {
-            throw_one(world);
-        }
-        if (told_all(world)) {
-            return;
-        }
-        if (!on_ground(world)) {
-            world.play(*this, anim::kStoneThrowerWalks);
-            return fall(world);
-        }
-        if (s.count == 3 && sprite.packed_frame == kThrowOver) {
-            if (world.random() <= 32000) {  // half the time he turns round after it
-                turn_round(world, kTurnedTicks);
-            }
-            return set_off(world);
-        }
-        world.animate(*this);
-    }
-    void when_falling(World& world) {
-        if (landed_from_fall()) {
-            return set_off(world);
-        }
-        if (told_all(world)) {
-            return;
-        }
-        world.animate(*this);
-    }
-    void when_led_throwing(World& world) {
-        if (animation_over()) {
-            throw_one(world);
-        }
-        if (told_all(world)) {
-            return;
-        }
-        if (s.count == 3 && sprite.packed_frame == kThrowOver) {
-            return lead(world, 0, Led::kAnimated);
-        }
-        world.animate_on_ground(*this);
-    }
-    void recovered(World& world) override { run(world); }  // over a blow he runs
-
-  private:
-    enum class At : std::uint8_t {
-        kStart,
-        kAppeared,
-        kWalking,
-        kRunning,
-        kBlocked,
-        kThrowing,
-        kFalling,
-        kLedThrowing,
-        kLed
-    };
-    static constexpr std::uint16_t kThrowOver = 11;
-    static constexpr std::int16_t kPace = px(2.5);
-
-    // He walks: slowly, for 20, 30 or 40 steps.
-    void set_off(World& world) {
-        speed_x = kPace;
-        world.play(*this, anim::kStoneThrowerWalks);
-        countdown = kTurnedTicks;
-        s.count = 15;
-        const std::uint16_t dice = world.random();
-        s.steps = dice < 20000 ? 40 : (dice < 40000 ? 30 : 20);
-        step(world, At::kWalking);
-    }
-    // He runs: for 15, 25 or 35 steps.
-    void run(World& world) {
-        speed_x = px(6);
-        world.play(*this, anim::kStoneThrowerRuns);
-        const std::uint16_t dice = world.random();
-        s.steps = dice < 20000 ? 35 : (dice < 40000 ? 25 : 15);
-        step(world, At::kRunning);
-    }
-    // After a step: the next, or the other pace when these are done.
-    void next_step(World& world) {
-        if (s.steps == 0) {
-            return s.at == At::kWalking ? run(world) : set_off(world);
-        }
-        --s.steps;
-        step(world, s.at);
-    }
-    // One step on, unless something is in his way or the ground ends.
-    void step(World& world, At pace) {
-        s.at = pace;
-        // Where the ground ends he turns and goes on counting his steps, without a tick passing; a place with
-        // no way on either side ends when the steps of both paces have (as in the original: bounded here).
-        for (int turns = 0; turns < 4; ++turns) {
-            if (in_his_way(world)) {
-                speed_x = 0;
-                s.at = At::kBlocked;
-                world.animate(*this);
-                return;
-            }
-            if (can_walk_on(world, *this)) {
-                world.animate_on_ground(*this);
-                return;
-            }
-            if (!on_ground(world)) {
-                return fall(world);
-            }
-            turn_round(world, kTurnedTicks);
-            if (s.count != 0) {
-                --s.count;
-            }
-            if (s.steps == 0) {
-                return s.at == At::kWalking ? run(world) : set_off(world);
-            }
-            --s.steps;
-        }
-        world.animate_on_ground(*this);
-    }
-    void fall(World& world) {
-        start_falling();
-        world.animate(*this);
-        s.at = At::kFalling;
-    }
-    // He stops, turns to the nearest Viking, and throws.
-    void aim(World& world) {
-        world.play(*this, anim::kStoneThrowerThrows);
-        speed_x = 0;
-        s.count = 0;
-        if (world.offset_to(*this, world.nearest_viking(*this)).ahead <= 0) {
-            turn_round(world);
-        }
-        world.animate(*this);
-        s.at = At::kThrowing;
-    }
-    void throw_one(World& world) {
-        Entity* thrown = world.create_by(*this, kind::kBomb, x + (facing_left() ? -8 : 8), y - 6, 1);
-        world.sound(*this, effect::kThrow);
-        if (thrown != nullptr) {
-            target = thrown->slot;
-            thrown->speed_y = px(-8);
-            thrown->speed_x = s.count == 1 ? px(4) : (s.count == 2 ? px(6) : px(2));
-        }
-        ++s.count;
-    }
-
-    void led_to_attack(World& world) override {
-        s.count = 0;
-        speed_x = 0;
-        follow(world, anim::kStoneThrowerThrows, Led::kMoving);
-        s.at = At::kLedThrowing;
-    }
-    void led_to_stand(World& world) override { lead(world, 0, Led::kAnimated); }
-    void led_to_walk(World& world) override { lead(world, kPace, Led::kMoving); }
-    // Led by a scene's director to stand, or to walk on.
-    void lead(World& world, std::int16_t speed, Led how) {
-        speed_x = speed;
-        follow(world, anim::kStoneThrowerWalks, how);
-        s.at = At::kLed;
-    }
-
-    struct Saved {
-        At at = At::kStart;
-        std::uint16_t steps = 0;
-        // The stones thrown while he throws, the ticks until he can throw again while he goes: one word, as in the
-        // original, so a blow between two stones leaves their number as ticks to wait.
-        std::uint16_t count = 0;
-    } s;
-    LVR_SAVES(Enemy)
-};
+using Bomber = Thrower<anim::kBomberLooks, false>;
+using StoneThrower = Thrower<anim::kStoneThrowerLooks, true>;
 
 // An enemy in a pot: he keeps down for a while (nothing but a hard blow reaches him), then comes up, turns to the
 // nearest Viking and throws something at him. A Viking who touches him while he is up is hurt.

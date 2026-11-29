@@ -338,7 +338,7 @@ TEST_CASE("real data: a world written out is this version of the state's size; u
     }
     // What is written changes when a kind's Saved, EntityState or WorldState does. When these sizes change, an
     // older quicksave no longer fits: raise kStateVersion (archive.hpp), and put the new sizes and version here.
-    CHECK(kStateVersion == 10);
+    CHECK(kStateVersion == 11);
     CHECK(sizes == std::vector<std::size_t>{22336, 22828, 39068, 39560});
 }
 

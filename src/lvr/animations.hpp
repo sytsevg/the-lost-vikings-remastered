@@ -24,10 +24,11 @@ inline constexpr Animation kGunnerWaits{0x2666};
 inline constexpr Animation kGunnerShoots{0x266d};
 inline constexpr Animation kGunnerFalls{0x2674};
 
-inline constexpr Animation kBomberAppears{0x19aa};
-inline constexpr Animation kBomberStrolls{0x19b4};
-inline constexpr Animation kBomberRuns{0x19cf};
-inline constexpr Animation kBomberThrows{0x19ee};
+// A thrower's animations: the spaceship's bomber's, and Egypt's stone thrower's.
+struct ThrowerLooks {
+    Animation appears, strolls, runs, throws;
+};
+inline constexpr ThrowerLooks kBomberLooks{{0x19aa}, {0x19b4}, {0x19cf}, {0x19ee}};
 
 inline constexpr Animation kBombFlies{0xbeff};
 inline constexpr Animation kBombBursts{0xbf0d};
@@ -215,10 +216,8 @@ inline constexpr Animation kHopperStrikes{0x2005, database::kEgypt};
 inline constexpr Animation kHopperHops{0x2038, database::kEgypt};
 inline constexpr Animation kHopperComesDown{0x203d, database::kEgypt};
 
-inline constexpr Animation kStoneThrowerAppears{0x1a42, database::kEgypt};
-inline constexpr Animation kStoneThrowerWalks{0x1a4c, database::kEgypt};
-inline constexpr Animation kStoneThrowerRuns{0x1a67, database::kEgypt};
-inline constexpr Animation kStoneThrowerThrows{0x1a86, database::kEgypt};
+inline constexpr ThrowerLooks kStoneThrowerLooks{
+    {0x1a42, database::kEgypt}, {0x1a4c, database::kEgypt}, {0x1a67, database::kEgypt}, {0x1a86, database::kEgypt}};
 
 inline constexpr Animation kBallHangs{0x8bed, database::kEgypt};
 inline constexpr Animation kBallFalls{0x8bfa, database::kEgypt};
