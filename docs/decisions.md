@@ -37,9 +37,9 @@ use to point here.
   the one thing the simulation keeps for them is which animation that was (`Sprite::started`), part of its state
   so a rewind or a quickload keeps it. Nothing for a blow or a hit landing.
 
-### ADR-0017: The game's behaviour is written by hand, and checked by pixel match
+### ADR-0017: The game's behaviour is C++ of its own, and checked by pixel match
 - The original keeps its behaviour in bytecode scripts. The engine does not interpret them: every kind of entity
-  is hand-written C++, read from the scripts' listings, so the code can be read, changed and extended (Remaster
+  is C++ of its own, made from the scripts' listings, so the code can be read, changed and extended (Remaster
   rules, co-op).
 - **Pixel match** is the bar under Vanilla rules: on the same input, the same picture (indexed pixels and palette)
   and the same sound and music requests at every refresh. The insides are free.

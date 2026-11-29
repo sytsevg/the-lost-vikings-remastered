@@ -11,7 +11,7 @@ sound, and co-op online.
   `VIKINGS.EXE`, and the SNES image's backdrops ([`formats/`](formats/)).
 - **The original understood:** its engine and file formats written up from the disassembly and from runs in a
   scriptable DOSBox ([`original/`](original/), [`dosbox.md`](dosbox.md), [`quirks.md`](quirks.md)).
-- **The engine:** all 37 levels and every scene, each kind of entity written by hand, matching the original's
+- **The engine:** all 37 levels and every scene, each kind of entity as C++ of its own, matching the original's
   picture and sound requests at every refresh of every replay ([`../replays/README.md`](../replays/README.md)).
 - **Sound:** Classic (OPL3 as the original's driver played it, matching its register writes) and, under Remaster
   rules, Modern (General MIDI through a SoundFont, its effects placed by position), swappable while playing.

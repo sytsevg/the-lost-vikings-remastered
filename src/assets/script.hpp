@@ -2,7 +2,7 @@
 
 // Object scripts (docs/original/script-vm.md): the world's object database (DATA.DAT entries 449-454) and its
 // bytecode. This file decodes; nothing runs the scripts any more; the engine's kinds are
-// written by hand from these listings. The operand formats come from the opcode handlers in VIKINGS.EXE (table
+// C++ of their own, made from these listings. The operand formats come from the opcode handlers in VIKINGS.EXE (table
 // ds:87CC); the opcode names are ours, and many are still tentative.
 
 #include <array>

@@ -108,7 +108,7 @@ Notes on the last four lists (all 47 headers):
 - Every entry in either sprite list is in the sprite catalogue ([`graphics.md`](graphics.md#sprite-catalogue)).
 
 Object types index the world's **object database** ([`script-vm.md`](../original/script-vm.md)). The databases and
-their scripts are decoded (`src/assets/script.*`); the engine's kinds are written by hand from them (ADR-0017).
+their scripts are decoded (`src/assets/script.*`); the engine's kinds are C++ of their own, made from them (ADR-0017).
 
 ## Exported output
 `lv-export assets` writes flat folders under `gamedata/exported/`, every PNG next to a JSON that names the

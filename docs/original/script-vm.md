@@ -12,8 +12,8 @@ lists those and what is left). Cross-check: object type `3C` of the space world
 ([`dialogue.md`](dialogue.md)).
 
 Code: the decoder is `src/assets/script.*` (the opcode table with every operand format is in `script.cpp`).
-Nothing runs the scripts any more: the reference engine did, and the engine's kinds are written by hand from the
-listings.
+Nothing runs the scripts any more: the reference engine did, and the engine's kinds are C++ of their own, made from
+the listings.
 `lv-export assets` writes a listing of each database (`scripts/NNN.txt`) and the opcode counts
 (`scripts/usage.txt`). Addresses: [`static-analysis.md`](static-analysis.md).
 

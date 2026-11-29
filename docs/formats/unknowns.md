@@ -94,7 +94,7 @@ matter on paths not compared yet.
 
 ## 5. What has not been compared with the original
 The engine was matched in two steps. A reference engine ran the original's own bytecode on services read from
-`VIKINGS.EXE` and was compared with the original in DOSBox, state for state; the engine, written by hand, was then
+`VIKINGS.EXE` and was compared with the original in DOSBox, state for state; the engine, C++ of its own, was then
 matched against it on every replay, and the reference engine retired. Since then `tools/lockstep.py` sets the
 engine's picture beside the original's directly ([`../dosbox.md`](../dosbox.md)).
 

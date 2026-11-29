@@ -6,7 +6,7 @@ why: [`decisions.md`](decisions.md); what is ahead: [`ROADMAP.md`](ROADMAP.md).
 ## Where it stands
 
 - **The whole game plays** under Vanilla rules with the Classic picture and sound: all 37 levels and every scene,
-  each kind of entity written by hand (`src/lvr/`).
+  each kind of entity as C++ of its own (`src/lvr/`).
 - **It matches the original.** At every refresh of every replay the engine shows the picture and asks for the
   sounds that the original's own bytecode did (the goldens in `replays/`), and `tools/lockstep.py` compares it with
   the original in DOSBox directly.

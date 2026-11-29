@@ -127,9 +127,9 @@ First came the game's files: the archive, compression, graphics, levels and musi
 original at start-up. Then the bytecode and its virtual machine, read from a disassembly of `VIKINGS.EXE` and written
 down in plain words ([`docs/original/`](docs/original/)), with a patched DOSBox to drive the original for comparison.
 An interpreter of that bytecode was built and checked against DOSBox until its memory matched the original's, byte
-for byte. Then the engine was written by hand, one C++ class per kind of thing in the game, and compared against the
-interpreter until every frame matched. The interpreter is gone; its recordings remain, and every change must match
-them. Last came the remaster's improvements, on top of the original's behavior.
+for byte. Then the engine was created as new C++ code, a class for each kind of thing in the game, and compared
+against the interpreter until every frame matched. The interpreter is gone; its recordings remain, and every change
+must match them. Last came the remaster's improvements, on top of the original's behavior.
 
 This game is a rewrite that happens to behave the same.
 
