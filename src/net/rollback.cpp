@@ -346,8 +346,11 @@ void Rollback::add_remote_hash(int player, std::uint32_t step, std::uint64_t has
     if (player < 0 || player >= settings_.players || player == settings_.local) {
         return;
     }
-    if (!hashes_.empty() && step < hashes_.begin()->first) {
-        return;  // too old to compare
+    // (As an input: a step further on than any machine can be isn't a real one. Kept, such steps would push this
+    // machine's own hashes out of what is kept, and nothing would be compared any more.)
+    const std::uint32_t furthest = step_ + static_cast<std::uint32_t>(settings_.window) + kMostAhead;
+    if (step > furthest || (!hashes_.empty() && step < hashes_.begin()->first)) {
+        return;  // too old to compare, or not a step there is
     }
     hashes_[step].at(static_cast<std::size_t>(player)) = hash;
     compare_hashes();

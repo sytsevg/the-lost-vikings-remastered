@@ -168,6 +168,24 @@ TEST_CASE("rollback: one who arrives after being away: the steps from then are r
     CHECK(rollback.known(1) > 1000);
 }
 
+TEST_CASE("rollback: hashes of steps no machine can be at are not kept: its own stay, to compare") {
+    Toy game;
+    Rollback rollback{game, Settings{.players = 2, .local = 0}};
+    for (std::uint32_t far = 0; far < 200; ++far) {
+        rollback.add_remote_hash(1, 0xf0000000U + far, 1);
+    }
+    for (std::uint32_t step = 0; step < 16; ++step) {
+        rollback.add_remote(1, step, held(1, step));
+        REQUIRE(rollback.add_local(held(0, step)));
+        REQUIRE(rollback.advance());
+    }
+    REQUIRE(rollback.hash_at(7));
+    REQUIRE(rollback.hash_at(15));
+    CHECK_FALSE(rollback.out_of_step());
+    rollback.add_remote_hash(1, 15, *rollback.hash_at(15) + 1);  // (and one that differs is still seen)
+    CHECK(rollback.out_of_step(1) == 15);
+}
+
 TEST_CASE("rollback: one joining under way starts at the step of the state he was given") {
     Toy game;
     Rollback rollback{game, Settings{.players = 2, .local = 1, .delay = 1, .first_step = 100}};

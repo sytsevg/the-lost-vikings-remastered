@@ -234,15 +234,24 @@ void World::save(Writer& to) const {
 
 bool World::load(Reader& from) {
     from.measured([this](Reader& part) { part(static_cast<WorldState&>(*this)); });
+    // What is read is taken as it is, so what the engine counts on is looked at: as many slots as this world's rules
+    // give, each entity in the slot it says it is in, its pieces of the layer and its placement the level's.
     std::uint32_t count = 0;
     from(count);
-    if (!from.ok() || count > kRemasterSlots) {
+    if (!from.ok() || count != entities.size()) {
         return false;
     }
     entities.clear();
     entities.resize(count);
     removed_.clear();
-    for (OwnedEntity& slot : entities) {
+    const auto sound = [this](const Entity& entity, std::size_t index) {
+        const auto most = static_cast<int>(pieces.size());
+        return std::cmp_equal(entity.slot, index) && entity.sprite.first >= 0 && entity.sprite.first < most &&
+               entity.sprite.count >= 0 && entity.sprite.count <= most && entity.placement >= -1 &&
+               std::cmp_less(entity.placement, placements.size());
+    };
+    for (std::size_t index = 0; index < entities.size(); ++index) {
+        OwnedEntity& slot = entities[index];
         bool there = false;
         from(there);
         if (!there) {
@@ -255,10 +264,10 @@ bool World::load(Reader& from) {
             made = make_entity<Unwritten>();
         }
         from.measured([&made](Reader& part) { made->load(part); });
-        slot = std::move(made);
-        if (!from.ok()) {
+        if (!from.ok() || !sound(*made, index)) {
             return false;
         }
+        slot = std::move(made);
     }
     return from.ok();
 }
