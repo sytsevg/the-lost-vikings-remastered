@@ -288,8 +288,7 @@ are in [`../GLOSSARY.md`](../GLOSSARY.md).
   the small kinds that differ by values only (the fire emitters, the drops that fall and hurt, what is solid or
   open by its switches), a base for the settling and the pushed block and one for the crate and the magnetic
   block, the two talkers that are one; the settings as one table for the profile's file and the menu's rows
-  (a setting is named in eight places today); `Menu::take_key` and `take_pad` as one; the six messages
-  `net/protocol.cpp` still writes and reads apart from `fields()`; `places.cpp`'s table of operands, which is
+  (a setting is named in eight places today); `Menu::take_key` and `take_pad` as one; `places.cpp`'s table of operands, which is
   `assets/script.cpp`'s again; the tests' stages (the same set-up in five files of `src/lvr/tests`). Looked at
   and left: the scene trooper's and the charger's own `told_all`, the four switches that are hit and gone (each
   a dozen lines, clearer apart), `tools/reach_replays.py` (it reads `acts_as` and `box`, which `lv-export` no
