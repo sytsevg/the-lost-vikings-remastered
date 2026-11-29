@@ -22,5 +22,11 @@ echo "== tests (ci)"
 # The replays are not part of this (./scripts/goldens.sh plays them against their goldens):
 ctest --preset ci --parallel "$(nproc)"
 
-echo "== coverage (at least 80% of the lines in src/)"
-./scripts/coverage.sh
+# (Most of the engine is reached only by the [real-data] tests: without the game's files, as on GitHub, the figure
+# says nothing, about two thirds.)
+if [[ -d gamedata/original ]]; then
+    echo "== coverage (at least 80% of the lines in src/)"
+    ./scripts/coverage.sh
+else
+    echo "== coverage: not measured (no gamedata/original: the [real-data] tests skipped)"
+fi

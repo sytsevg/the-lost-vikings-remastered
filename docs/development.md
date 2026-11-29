@@ -139,8 +139,9 @@ COVERAGE_HTML=1 ./scripts/coverage.sh    # also an annotated source report in bu
 Clang's source-based coverage (`-fprofile-instr-generate -fcoverage-mapping`, read with `llvm-profdata` and
 `llvm-cov` of the same LLVM version). Only our own targets are instrumented (`LVR_COVERAGE` in
 `cmake/TargetDefaults.cmake`), and the report counts `src/` without the `tests/` and `fuzz/` folders and the
-programs' `main.cpp` files. The minimum is **80% of lines**, and it holds with and without the game files (the
-`[real-data]` tests add coverage but are not needed to reach it). `check.sh` runs it last.
+programs' `main.cpp` files. The minimum is **80% of lines**, with the game files: most of the engine is reached
+only by the `[real-data]` tests (without them about two thirds are). `check.sh` runs it last, and leaves it out
+where there are no game files (as on GitHub: `.github/workflows/ci.yml`).
 
 ## Importing game data
 ```sh

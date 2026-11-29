@@ -1,0 +1,57 @@
+# What ./scripts/check.sh checks at home, on every push to main and every pull request, in the dev container
+# (dev-env/Dockerfile): the format, the constants, the kinds' state, the ci preset (sanitizers, clang-tidy, warnings
+# as errors), the tests and the coverage; then the Windows cross-build (built only, never run).
+#
+# The game's own files are nobody's to put in a public repository, so there are none here: every [real-data] test
+# skips, and the replays (./scripts/goldens.sh) are not played. Those stay with whoever has the game.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # (The repository is the runner's, the container's user another: git is told the folder is fine.)
+      IN_CONTAINER: >-
+        docker run --rm -v ${{ github.workspace }}:/workspace
+        -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workspace
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: The dev container (its layers kept between runs)
+        uses: docker/build-push-action@v6
+        with:
+          context: dev-env
+          load: true
+          tags: lvr-dev
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: What the build fetches (SDL, Catch2, ...), kept between runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/ci/_deps
+            build/coverage/_deps
+            build/windows/_deps
+          key: deps-${{ hashFiles('cmake/Dependencies.cmake') }}
+
+      - name: check.sh
+        run: $IN_CONTAINER --entrypoint ./scripts/check.sh lvr-dev
+
+      - name: The Windows build
+        run: $IN_CONTAINER --entrypoint ./scripts/windows.sh lvr-dev

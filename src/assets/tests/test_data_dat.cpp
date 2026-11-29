@@ -143,7 +143,8 @@ TEST_CASE("release: the content hash leaves out the config entry, unknown files 
 
 TEST_CASE("real data: the reference release is identified", "[real-data]") {
     // GameFiles::open identifies the release from VIKINGS.EXE and DATA.DAT (identify_release).
-    CHECK(game_or_skip().release().name == "vanilla-dos");
+    const GameFiles& files = game_or_skip();  // (not inside the check: a skip there is a failure)
+    CHECK(files.release().name == "vanilla-dos");
 }
 
 TEST_CASE("real data: every compressed entry decodes and uses its input exactly", "[real-data]") {
