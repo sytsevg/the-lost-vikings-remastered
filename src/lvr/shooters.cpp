@@ -210,14 +210,7 @@ class Gunner : public Enemy {
         if (kind == kind::kCloseGunner) {
             return;
         }
-        Entity* other = world.at(saw.viking);
-        if (other == nullptr) {
-            return;
-        }
-        const bool ahead = world.offset_to(*this, saw.viking).ahead >= 0;
-        harm(*other, message::kStruck, 2, ahead == facing_left());
-        const int reach = (ahead != facing_left()) ? 14 : -14;
-        world.spawn(*this, kind::kSpark, x + reach, y - 4, 0, entity_flag::kLargePieces);
+        knock(world, saw.viking);
     }
 
     struct Saved {

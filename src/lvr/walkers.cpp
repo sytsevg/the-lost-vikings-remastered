@@ -15,19 +15,6 @@ namespace lvr {
 
 namespace {
 
-// Touching a Viking hurts him, from the side the enemy is on.
-void knock(World& world, Entity& enemy, int who) {
-    Entity* other = world.at(who);
-    if (other == nullptr) {
-        return;
-    }
-    const bool ahead = world.offset_to(enemy, who).ahead >= 0;
-    const bool from_the_right = ahead ? enemy.facing_left() : !enemy.facing_left();
-    harm(*other, message::kStruck, 2, from_the_right);
-    const int reach = (ahead != enemy.facing_left()) ? 14 : -14;
-    world.spawn(enemy, kind::kSpark, enemy.x + reach, enemy.y - 4, 0, entity_flag::kLargePieces);
-}
-
 // A robot that walks back and forth and hurts a Viking it touches (then it stands for a moment).
 class WalkingRobot : public Enemy {
   public:
@@ -71,7 +58,7 @@ class WalkingRobot : public Enemy {
             target = saw.viking;
             speed_x = 0;
             countdown = 35;
-            knock(world, *this, saw.viking);
+            knock(world, saw.viking);
         }
         if (told_all(world)) {
             return;
@@ -210,7 +197,7 @@ class Brawler : public Enemy {
             case At::kFalling:
                 return when_falling(world);
             case At::kLed:
-                if (message != 0 && told_more(world)) {
+                if (message != 0 && told_all(world)) {
                     return;
                 }
                 return led_on(world);
@@ -237,7 +224,7 @@ class Brawler : public Enemy {
             target = saw.viking;
             return touched(world);
         }
-        if (message != 0 && told_more(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         stay_in_view(world);
@@ -255,7 +242,7 @@ class Brawler : public Enemy {
         if (landed_from_fall()) {
             return set_off(world);
         }
-        if (message != 0 && told_more(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         world.animate(*this);
@@ -315,7 +302,7 @@ class Brawler : public Enemy {
         } else if (sprite.packed_frame == kStrikeOver) {
             return set_off(world);
         }
-        if (message != 0 && told_more(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         if (!on_ground(world)) {
@@ -335,35 +322,11 @@ class Brawler : public Enemy {
         world.spawn(*this, kind::kSpark, x + (facing_left() ? -14 : 14), y - 4, 0, entity_flag::kLargePieces);
     }
 
-    // What he is told besides blows: to stand, to walk on, to turn and walk, to go. (Nothing in the levels tells
-    // him; the cutscenes' database has the same kind.)
-    bool told_more(World& world) {
-        switch (message) {
-            case message::kLedAttack:
-                lead(world, anim::kBrawlerStrikes, 0, true);
-                return true;
-            case message::kLedStand:
-                lead(world, anim::kBrawlerWalks, 0, false);
-                return true;
-            case message::kLedTurn:
-                turn_round(world);
-                [[fallthrough]];
-            case message::kLedWalk:
-                lead(world, anim::kBrawlerWalks, px(4), true);
-                return true;
-            case message::kLedLeave:
-                gone_for_good(world, *this);
-                return true;
-            case message::kLedColours:
-                if (told_colours(world)) {
-                    return false;
-                }
-                world.remove(slot);
-                return true;
-            default:
-                return told(world);
-        }
-    }
+    // What a scene tells him (Enemy::told_all). (Nothing in the levels does; the cutscenes' database has the same
+    // kind.)
+    void led_to_attack(World& world) override { lead(world, anim::kBrawlerStrikes, 0, true); }
+    void led_to_stand(World& world) override { lead(world, anim::kBrawlerWalks, 0, false); }
+    void led_to_walk(World& world) override { lead(world, anim::kBrawlerWalks, px(4), true); }
 
     void lead(World& world, Animation animation, std::int16_t speed, bool moving) {
         speed_x = speed;

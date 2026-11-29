@@ -81,8 +81,8 @@ class Hopper : public Enemy {
         if (saw.viking != kNobody && touched(world)) {
             return;
         }
-        if (find_beside(world, *this, Side::kBelow, spikes())) {
-            return leave_remains(world);
+        if (dies_on_spikes(world)) {
+            return;
         }
         if (told_all(world)) {
             return;
@@ -169,8 +169,8 @@ class Hopper : public Enemy {
         if (saw.viking != kNobody && touched(world)) {
             return;
         }
-        if (find_beside(world, *this, Side::kBelow, spikes())) {
-            return leave_remains(world);
+        if (dies_on_spikes(world)) {
+            return;
         }
         if (told_all(world)) {
             return;
@@ -185,11 +185,6 @@ class Hopper : public Enemy {
     static constexpr std::uint16_t kStrikeOver = 8;
     static constexpr std::int16_t kPace = px(3.5);
     static constexpr std::int16_t kHop = px(-10);
-
-    static const TileTypes& spikes() {
-        static const TileTypes types = tile_types({tile::kSpikes});
-        return types;
-    }
 
     void run(World& world) {
         world.play(*this, anim::kHopperRuns);
@@ -364,7 +359,7 @@ class Roller : public Enemy {
     }
     void when_ship_rolling(World& world) {
         stay_in_view(world);
-        if (message != 0 && told_walking(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         if (!can_walk_on(world, *this)) {
@@ -396,7 +391,7 @@ class Roller : public Enemy {
             stop_falling();
             return go(world, At::kShipRolling);
         }
-        if (message != 0 && told_walking(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         world.animate(*this);
@@ -412,7 +407,7 @@ class Roller : public Enemy {
         }
         if (saw.viking != kNobody) {
             target = saw.viking;
-            knock(world);
+            roll_into(world);
         }
         stay_in_view(world);
         if (message != 0 && told_rolling(world)) {
@@ -451,7 +446,7 @@ class Roller : public Enemy {
             s.at = At::kStriking;
             return;
         }
-        if (message != 0 && told_walking(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         stay_in_view(world);
@@ -486,7 +481,7 @@ class Roller : public Enemy {
                 }
             }
         }
-        if (message != 0 && told_walking(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         if (!on_ground(world)) {
@@ -505,7 +500,7 @@ class Roller : public Enemy {
         if (landed_from_fall()) {
             return roll(world);
         }
-        if (message != 0 && told_walking(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         world.animate(*this);
@@ -514,7 +509,7 @@ class Roller : public Enemy {
         if (s.led_stamps && sprite.packed_frame == kStrikeOver) {
             world.shake_y = {.amount = 1, .offset = 0, .ticks = 4};
         }
-        if (message != 0 && told_walking(world)) {
+        if (message != 0 && told_all(world)) {
             return;
         }
         return led_on(world);
@@ -578,19 +573,12 @@ class Roller : public Enemy {
 
     // Rolling into a Viking: he is hurt, from the side the roller is on, and the roller turns. Not Erik while
     // he charges.
-    void knock(World& world) {
-        Entity* other = world.at(target);
-        if (other == nullptr) {
+    void roll_into(World& world) {
+        const Entity* other = world.at(target);
+        if (other == nullptr || (target == 0 && other->sprite.packed_frame >= 12 && other->sprite.packed_frame <= 21)) {
             return;
         }
-        if (target == 0 && other->sprite.packed_frame >= 12 && other->sprite.packed_frame <= 21) {
-            return;
-        }
-        const bool ahead = world.offset_to(*this, target).ahead >= 0;
-        const bool from_the_right = ahead ? facing_left() : !facing_left();
-        harm(*other, message::kStruck, 2, from_the_right);
-        const int reach = (ahead != facing_left()) ? 14 : -14;
-        world.spawn(*this, kind::kSpark, x + reach, y - 4, 0, entity_flag::kLargePieces);
+        knock(world, target);
         turn_round(world);
     }
 
@@ -614,48 +602,19 @@ class Roller : public Enemy {
                 gone(world);
                 return true;
             default:
-                return led(world);
+                return told_all(world);
         }
     }
 
-    bool told_walking(World& world) {
-        if (message == message::kSwordBlow || message == message::kArrowBlow || message == message::kHeadButt ||
-            message == message::kBlast) {
-            return told(world, true);
-        }
-        return led(world);
+    // What the cutscenes tell him: to stamp, to stand, to walk on (Enemy::told_all). A blow while he walks turns
+    // him round after it, wherever it came from.
+    void led_to_attack(World& world) override {
+        lead(world, anim::kRollerStrikes, 0, true);
+        s.led_stamps = true;
     }
-
-    // What the cutscenes tell him: to stamp, to stand, to walk on, to turn and walk, to go.
-    bool led(World& world) {
-        switch (message) {
-            case message::kLedAttack:
-                lead(world, anim::kRollerStrikes, 0, true);
-                s.led_stamps = true;
-                return true;
-            case message::kLedStand:
-                lead(world, anim::kRollerWalks, 0, false);
-                return true;
-            case message::kLedTurn:
-                turn_round(world);
-                [[fallthrough]];
-            case message::kLedWalk:
-                lead(world, anim::kRollerWalks, px(3.5), true);
-                return true;
-            case message::kLedLeave:
-                gone(world);
-                return true;
-            case message::kLedColours:
-                if (told_colours(world)) {
-                    return false;
-                }
-                world.remove(slot);
-                return true;
-            default:
-                message = 0;
-                return false;
-        }
-    }
+    void led_to_stand(World& world) override { lead(world, anim::kRollerWalks, 0, false); }
+    void led_to_walk(World& world) override { lead(world, anim::kRollerWalks, px(3.5), true); }
+    bool struck(World& world) override { return told(world, true); }
 
     void lead(World& world, Animation animation, std::int16_t speed, bool moving) {
         speed_x = speed;

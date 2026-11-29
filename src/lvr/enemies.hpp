@@ -94,6 +94,19 @@ class Enemy : public Entity {
         }
     }
 
+    // Touching a Viking hurts him, from the side the enemy is on: a spark where they meet.
+    void knock(World& world, int who) {
+        Entity* other = world.at(who);
+        if (other == nullptr) {
+            return;
+        }
+        const bool ahead = world.offset_to(*this, who).ahead >= 0;
+        const bool from_the_right = ahead ? facing_left() : !facing_left();
+        harm(*other, message::kStruck, 2, from_the_right);
+        const int reach = (ahead != facing_left()) ? 14 : -14;
+        world.spawn(*this, kind::kSpark, x + reach, y - 4, 0, entity_flag::kLargePieces);
+    }
+
     // Killed: what is left of him falls where he stood, and he is never made again.
     void leave_remains(World& world) {
         world.spawn(*this, kind::kRemains, x, box.bottom, 0, entity_flag::kLargePieces);

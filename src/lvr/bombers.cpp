@@ -529,7 +529,7 @@ class PotDweller : public Enemy {
             case At::kUp:
                 if (saw.viking != kNobody) {
                     target = saw.viking;
-                    knock(world);
+                    knock(world, target);
                 }
                 if (told_all(world)) {
                     return;
@@ -566,18 +566,6 @@ class PotDweller : public Enemy {
         hit_mask = hit::kBombable;
         s.at = At::kDown;
         world.animate(*this);
-    }
-
-    void knock(World& world) {
-        Entity* other = world.at(target);
-        if (other == nullptr) {
-            return;
-        }
-        const bool ahead = world.offset_to(*this, target).ahead >= 0;
-        const bool from_the_right = ahead ? facing_left() : !facing_left();
-        harm(*other, message::kStruck, 2, from_the_right);
-        const int reach = (ahead != facing_left()) ? 14 : -14;
-        world.spawn(*this, kind::kSpark, x + reach, y - 4, 0, entity_flag::kLargePieces);
     }
 
     // A blow takes his health, without throwing him. True if it killed him.
