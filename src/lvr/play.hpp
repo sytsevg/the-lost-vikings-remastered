@@ -47,8 +47,6 @@ struct LoadedLevel {
 
 // Level 1-37.
 std::expected<LoadedLevel, std::string> load_level(const assets::GameFiles& files, int number);
-// The game-over scene, with the object database of the world it follows (its entities' kinds are in each).
-std::expected<LoadedLevel, std::string> load_game_over(const assets::GameFiles& files, int database_entry);
 
 // The scenes by the original's slot number: 0-36 the levels, 37 the game-over scene (it keeps `database_entry`,
 // the world's it follows), 38-47 the title, the logos, the galaxy, the village's three scenes, the starfield and

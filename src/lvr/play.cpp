@@ -227,24 +227,6 @@ std::expected<LoadedLevel, std::string> load_level(const assets::GameFiles& file
     return load_with(files, data->header, make_level(*data, *starts), info.object_db_entry, number);
 }
 
-std::expected<LoadedLevel, std::string> load_game_over(const assets::GameFiles& files, int database_entry) {
-    const auto* info = std::ranges::find(assets::kScenes, std::string_view{"game-over"}, &assets::SceneInfo::name);
-    if (info == assets::kScenes.end()) {
-        return std::unexpected{std::string{"no game-over scene"}};
-    }
-    auto data = assets::load_scene(files.archive(), *info);
-    auto starts = assets::load_viking_starts(files.exe(), files.release());
-    if (!data || !starts) {
-        return std::unexpected{!data ? data.error() : starts.error()};
-    }
-    auto loaded =
-        load_with(files, data->header, make_cutscene(*data, *starts), static_cast<std::uint16_t>(database_entry), 0);
-    if (loaded) {
-        loaded->slot = scene::kGameOver;
-    }
-    return loaded;
-}
-
 namespace {
 
 // The scenes from the title on, by their name in catalog.hpp's kScenes; "" for a level.
@@ -264,9 +246,6 @@ std::expected<LoadedLevel, std::string> load_slot_of(const assets::GameFiles& fi
     if (slot >= 0 && slot < scene::kGameOver) {
         return load_level(files, slot + 1);
     }
-    if (slot == scene::kGameOver) {
-        return load_game_over(files, database_entry);
-    }
     const auto* info = std::ranges::find(assets::kScenes, scene_name(slot), &assets::SceneInfo::name);
     if (info == assets::kScenes.end()) {
         return std::unexpected{std::format("no scene {}", slot)};
@@ -276,7 +255,10 @@ std::expected<LoadedLevel, std::string> load_slot_of(const assets::GameFiles& fi
     if (!data || !starts) {
         return std::unexpected{!data ? data.error() : starts.error()};
     }
-    auto loaded = load_with(files, data->header, make_cutscene(*data, *starts), database::kScenes, 0);
+    // (The game-over scene has the object database of the world it follows: its entities' kinds are in each.)
+    const int database = slot == scene::kGameOver ? database_entry : database::kScenes;
+    auto loaded =
+        load_with(files, data->header, make_cutscene(*data, *starts), static_cast<std::uint16_t>(database), 0);
     if (loaded) {
         loaded->slot = slot;
     }

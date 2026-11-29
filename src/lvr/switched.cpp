@@ -188,37 +188,28 @@ class OpeningWall : public Entity {
     LVR_SAVES(Entity)
 };
 
-// What differs between the walls that go: the two animations, and whether one stays solid while it goes.
-struct WallThatGoesLooks {
-    Animation stands;
-    Animation goes;
-    bool solid_while_it_goes = false;
-};
-
-// A wall that goes for good when its switches come on: Egypt's gate (solid until it is gone) and the wacky world's
-// wall (open as soon as it starts to go). What differs between them is what the maker is given.
-class WallThatGoes : public Entity {
+// What goes for good when its switches come on: it stands (acting as something), then plays its going and is
+// removed. Egypt's gate and the wacky world's wall and plug, Egypt's spiked floor, the prehistoric world's deadly
+// pool: each gives its two animations and what it acts as, and what is its own as it stands and as it goes.
+class GoesWhenSwitched : public Entity {
   public:
-    explicit WallThatGoes(const WallThatGoesLooks& looks) { wall.looks = looks; }
-
-    void update(World& world) override {
-        switch (wall.state) {
+    void update(World& world) final {
+        switch (going.state) {
             case State::kStart:
-                world.play(*this, wall.looks.stands);
+                world.play(*this, ways().stands);
                 world.animate(*this);
-                acts_as = tile::kGround;
-                wall.state = State::kStanding;
+                acts_as = ways().acts_as;
+                going.state = State::kStanding;
                 return;
             case State::kStanding:
+                standing(world);
                 if (!switches_on(world, argument)) {
                     return;
                 }
-                world.play(*this, wall.looks.goes);
-                if (!wall.looks.solid_while_it_goes) {
-                    acts_as = tile::kFree;
-                }
+                world.play(*this, ways().goes);
+                goes(world);
                 never_again(world, *this);
-                wall.state = State::kGoing;
+                going.state = State::kGoing;
                 break;
             case State::kGoing:
                 if (animation_over()) {
@@ -230,29 +221,89 @@ class WallThatGoes : public Entity {
         world.animate(*this);
     }
 
+  protected:
+    struct Ways {
+        Animation stands;
+        Animation goes;
+        std::uint8_t acts_as = tile::kFree;  // while it stands
+    };
+    virtual const Ways& ways() const = 0;
+    virtual void standing(World& /*world*/) {}  // every turn it stands, before its switches are looked at
+    virtual void goes(World& /*world*/) {}      // as it starts to go
+    // Cells of the map made free: `count` of them from (column, row), across or down.
+    void free_cells(World& world, int column, int row, int count, bool down = false) {
+        for (int along = 0; along < count; ++along) {
+            if (Cell* cell = world.map.cell(column + (down ? 0 : along), row + (down ? along : 0))) {
+                cell->tile_type = tile::kFree;
+            }
+        }
+    }
+
   private:
     enum class State : std::uint8_t { kStart, kStanding, kGoing };
 
     struct Saved {
-        WallThatGoesLooks looks;
         State state = State::kStart;
-    } wall;
-    LVR_SAVES_AS(Entity, wall)
+    } going;
+    LVR_SAVES_AS(Entity, going)
 };
 
 // Egypt's gate: solid until it is gone.
-class EgyptGate : public WallThatGoes {
-  public:
-    EgyptGate()
-        : WallThatGoes({.stands = anim::kEgyptGateStands, .goes = anim::kEgyptGateGoes, .solid_while_it_goes = true}) {}
+class EgyptGate : public GoesWhenSwitched {
+    const Ways& ways() const override {
+        static constexpr Ways kWays{anim::kEgyptGateStands, anim::kEgyptGateGoes, tile::kGround};
+        return kWays;
+    }
 };
 
 // The wacky world's wall: open as soon as it starts to go.
-class WackyWall : public WallThatGoes {
-  public:
-    WackyWall()
-        : WallThatGoes(
-              {.stands = anim::kSwitchedWallStands, .goes = anim::kSwitchedWallGoes, .solid_while_it_goes = false}) {}
+class WackyWall : public GoesWhenSwitched {
+    const Ways& ways() const override {
+        static constexpr Ways kWays{anim::kSwitchedWallStands, anim::kSwitchedWallGoes, tile::kGround};
+        return kWays;
+    }
+    void goes(World& /*world*/) override { acts_as = tile::kFree; }
+};
+
+// The wacky world's plug: as it goes, the cells above and below it are free.
+class Plug : public GoesWhenSwitched {
+    const Ways& ways() const override {
+        static constexpr Ways kWays{anim::kPlugStands, anim::kPlugGoes};
+        return kWays;
+    }
+    void goes(World& world) override {
+        free_cells(world, cell_of(x), cell_of(y) - 1, 1);
+        free_cells(world, cell_of(x), cell_of(y) + 1, 1);
+    }
+};
+
+// Egypt's spiked floor: a Viking on it is impaled; switched, it folds away, and its six cells are free.
+class SpikedFloor : public GoesWhenSwitched {
+    const Ways& ways() const override {
+        static constexpr Ways kWays{anim::kSpikedFloorLooks, anim::kSpikedFloorFoldsAway, tile::kSpikes};
+        return kWays;
+    }
+    void standing(World& world) override {
+        for (const int on_it : vikings_in_row(world, *this, Row::kAbove)) {
+            world.tell(on_it, message::kImpaled);
+        }
+    }
+    void goes(World& world) override {
+        stay_active();
+        free_cells(world, cell_of(box.left + 4), cell_of(y), 6);
+    }
+};
+
+// The prehistoric world's deadly pool: lava until it is switched, then it drains and is gone.
+class DeadlyPool : public GoesWhenSwitched {
+    const Ways& ways() const override {
+        static constexpr Ways kWays{anim::kDeadlyPoolLooks, anim::kDeadlyPoolDrains, tile::kLava};
+        return kWays;
+    }
+    void goes(World& world) override {
+        acts_as = tile::kBody;
+        world.sound(*this, effect::kPoolDrains);
+    }
 };
 
 // A gate: solid while its switches are off, open while they are on. One kind stays open once it is.
@@ -403,101 +454,6 @@ class Door : public Entity {
     LVR_SAVES(Entity)
 };
 
-// A plug: when its switches come on, the cells above and below it open, and it is gone.
-class Plug : public Entity {
-  public:
-    void update(World& world) override {
-        switch (s.state) {
-            case State::kStart:
-                world.play(*this, anim::kPlugStands);
-                world.animate(*this);
-                s.state = State::kStanding;
-                return;
-            case State::kStanding: {
-                if (!switches_on(world, argument)) {
-                    return;
-                }
-                world.play(*this, anim::kPlugGoes);
-                const int column = cell_of(x);
-                const int row = cell_of(y);
-                for (const int at : {row - 1, row + 1}) {
-                    if (Cell* cell = world.map.cell(column, at)) {
-                        cell->tile_type = tile::kFree;
-                    }
-                }
-                never_again(world, *this);
-                s.state = State::kGoing;
-                break;
-            }
-            case State::kGoing:
-                if (animation_over()) {
-                    world.remove(slot);
-                    return;
-                }
-                break;
-        }
-        world.animate(*this);
-    }
-
-  private:
-    enum class State : std::uint8_t { kStart, kStanding, kGoing };
-
-    struct Saved {
-        State state = State::kStart;
-    } s;
-    LVR_SAVES(Entity)
-};
-
-// A floor of spikes over six cells: a Viking on it is impaled. When its switches come on it folds away.
-class SpikedFloor : public Entity {
-  public:
-    void update(World& world) override {
-        switch (s.state) {
-            case State::kStart:
-                world.play(*this, anim::kSpikedFloorLooks);
-                world.animate(*this);
-                acts_as = tile::kSpikes;
-                s.state = State::kOut;
-                return;
-            case State::kOut: {
-                for (const int on_it : vikings_in_row(world, *this, Row::kAbove)) {
-                    world.tell(on_it, message::kImpaled);
-                }
-                if (!switches_on(world, argument)) {
-                    return;
-                }
-                stay_active();
-                never_again(world, *this);
-                const int column = cell_of(box.left + 4);
-                const int row = cell_of(y);
-                for (int along = 0; along < 6; ++along) {
-                    if (Cell* cell = world.map.cell(column + along, row)) {
-                        cell->tile_type = tile::kFree;
-                    }
-                }
-                world.play(*this, anim::kSpikedFloorFoldsAway);
-                s.state = State::kFolding;
-                break;
-            }
-            case State::kFolding:
-                if (animation_over()) {
-                    world.remove(slot);
-                    return;
-                }
-                break;
-        }
-        world.animate(*this);
-    }
-
-  private:
-    enum class State : std::uint8_t { kStart, kOut, kFolding };
-
-    struct Saved {
-        State state = State::kStart;
-    } s;
-    LVR_SAVES(Entity)
-};
-
 // A bridge that stands on end, solid, until its switches are on; then it falls over, to the side it faces, and
 // becomes four cells of floor. One kind of it stays as an entity; the other becomes part of the map for good.
 class FallingBridge : public Entity {
@@ -638,46 +594,6 @@ class LightBridge : public Entity {
         world.animate(*this);
         s.state = State::kClosed;
     }
-
-    struct Saved {
-        State state = State::kStart;
-    } s;
-    LVR_SAVES(Entity)
-};
-
-// A deadly surface (tile type 12) that drains away for good when its switches come on.
-class DeadlyPool : public Entity {
-  public:
-    void update(World& world) override {
-        switch (s.state) {
-            case State::kStart:
-                world.play(*this, anim::kDeadlyPoolLooks);
-                world.animate(*this);
-                acts_as = tile::kLava;
-                s.state = State::kFull;
-                return;
-            case State::kFull:
-                if (!switches_on(world, argument)) {
-                    return;
-                }
-                acts_as = tile::kBody;
-                world.sound(*this, effect::kPoolDrains);
-                world.play(*this, anim::kDeadlyPoolDrains);
-                never_again(world, *this);
-                s.state = State::kDraining;
-                break;
-            case State::kDraining:
-                if (animation_over()) {
-                    world.remove(slot);
-                    return;
-                }
-                break;
-        }
-        world.animate(*this);
-    }
-
-  private:
-    enum class State : std::uint8_t { kStart, kFull, kDraining };
 
     struct Saved {
         State state = State::kStart;

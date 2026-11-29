@@ -76,7 +76,7 @@ use to point here.
   (`s.timer`, `s.state`), with `LVR_SAVES(Base)` after it. `Entity` and `World` have their plain data the same
   way, in a struct they are derived from (`EntityState`, `WorldState`). That is what lets the game's state be
   written out without naming any field (ADR-0020): adding a field to a kind is adding it to its struct. A kind
-  others are derived from names its member otherwise (`enemy`, `shot`, `wall`). Entities refer to each other by
+  others are derived from names its member otherwise (`enemy`, `shot`, `going`, `striker`, `shooter`). Entities refer to each other by
   slot number, never by pointer. `scripts/kind_state.py`, in the checks, holds every kind to it, and `LVR_SAVES`
   asserts at compile time that a `Saved` is standard-layout and trivially copyable (no vectors or strings: a list
   is a fixed array with a count), asks for no more alignment than a 64-bit number, and is the only member its
